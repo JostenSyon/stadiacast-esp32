@@ -216,7 +216,6 @@ static const char k_index_html[] =
 "if(mp>1){c.textContent=(d.connected_count||0)+' / '+mp+' Controllers Connected';c.className='pill '+((d.connected_count>0)?'ok':'wait');}"
 "else{c.textContent=d.ready?'Controller Connected':'Waiting for Controller';c.className='pill '+(d.ready?'ok':'wait');}"
 "document.getElementById('batt').textContent=d.battery_pct>=0?d.battery_pct+'%':'Waiting...';"
-"const MODES=['Stadia HID','XInput','DualShock 4','Switch Pro','PS3 (DS3)'];"
 "document.getElementById('mode').textContent=(MODES[d.usb_mode]||'Unknown')+(mp>1?' ('+mp+'P)':'');"
 "if(d.hotkeys){hk=d.hotkeys;if(hkRec<0)drawHk();}"
 "document.getElementById('hs').textContent=mp>1?'Disabled (>1P)':(d.ready?(d.headset?'Plugged In':'Built-in Mic'):'--');"
@@ -288,6 +287,7 @@ static const char k_index_html[] =
 "document.getElementById('rTxt').textContent='X: '+d.rx+' ('+Math.round(d.rx*100/32767)+'%)\\nY: '+d.ry+' ('+Math.round(d.ry*100/32767)+'%)';"
 "BTNS.forEach(([bit])=>{const el=document.getElementById('b_'+bit);if(el)el.className='bchip'+((d.b&(1<<bit))?' on':'');});"
 "}catch(e){}vizBusy=false;}"
+"const MODES=['Stadia HID','XInput','DualShock 4','Switch Pro','PS3 (DS3)'];"
 "const BN=['Up','Down','Left','Right','Menu','Options','L3','R3','L1','R1','Assistant','Capture','A','B','X','Y','Stadia'];"
 "let hk=[],hkRec=-1,hkPeak=0,hkT=null;"
 "function pc(x){let c=0;while(x){c+=x&1;x>>>=1;}return c;}"
@@ -295,8 +295,9 @@ static const char k_index_html[] =
 "function drawHk(){const el=document.getElementById('hkList');if(!el)return;"
 "el.innerHTML=MODES.map((n,i)=>'<div class=row><span style=flex:1>'+n+'</span><span style=font-family:monospace;font-size:.85rem>'+"
 "(hkRec===i?'Press the combo...':hkTxt(hk[i]))+'</span><button class=sec onclick=recHk('+i+')>'+(hkRec===i?'Cancel':'Record')+'</button></div>').join('');}"
-"function stopRec(){clearInterval(hkT);hkT=null;hkRec=-1;hkPeak=0;drawHk();}"
-"function recHk(i){if(hkRec===i){stopRec();return;}clearInterval(hkT);hkRec=i;hkPeak=0;drawHk();hkT=setInterval(recTick,80);}"
+"function stopRec(){clearInterval(hkT);hkT=null;hkRec=-1;hkPeak=0;drawHk();fetch('/api/settings',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({hotkey_rec:false})}).catch(()=>{});}"
+"function recHk(i){if(hkRec===i){stopRec();return;}clearInterval(hkT);hkRec=i;hkPeak=0;drawHk();"
+"fetch('/api/settings',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({hotkey_rec:true})}).catch(()=>{});hkT=setInterval(recTick,80);}"
 "async function recTick(){try{const r=await fetch('/api/input?slot=0');const d=await r.json();const b=d.b>>>0;"
 "if(b){if(pc(b)>=pc(hkPeak))hkPeak=b;}else if(hkPeak){const m=hkPeak,i=hkRec;stopRec();await postSet({hotkey_mode:i,hotkey_mask:m},'hkMsg');}}catch(e){}}"
 "function resetHk(){postSet({hotkeys_reset:true},'hkMsg');}"
@@ -460,6 +461,10 @@ static esp_err_t post_api_settings(httpd_req_t *req) {
     if ((it = cJSON_GetObjectItem(j, "ble_auto")) && cJSON_IsBool(it)) {
         ble_provision_set_auto(cJSON_IsTrue(it));
         msg = cJSON_IsTrue(it) ? "BLE auto-provisioning enabled" : "BLE auto-provisioning disabled";
+    }
+    if ((it = cJSON_GetObjectItem(j, "hotkey_rec")) && cJSON_IsBool(it)) {
+        usb_gamepad_hotkey_rec(cJSON_IsTrue(it));
+        msg = cJSON_IsTrue(it) ? "Recording" : "Recording stopped";
     }
     if ((it = cJSON_GetObjectItem(j, "hotkeys_reset")) && cJSON_IsTrue(it)) {
         usb_gamepad_reset_hotkeys();

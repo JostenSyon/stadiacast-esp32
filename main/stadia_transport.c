@@ -1789,13 +1789,14 @@ static void stadia_transport_task(void *arg) {
             }
 
             uint32_t matched = 0;
-            for (int m = 0; m < USB_GAMEPAD_MODE_COUNT; m++) {
+            const bool hk_rec = usb_gamepad_hotkey_rec_active();
+            for (int m = 0; !hk_rec && m < USB_GAMEPAD_MODE_COUNT; m++) {
                 if (mode_hk[m] != 0 && (cur & 0x1FFFFu) == mode_hk[m]) {
                     matched = MODE_TAG | (uint32_t)m;
                     break;
                 }
             }
-            if (matched == 0 && (cur & combo_base) == combo_base) {
+            if (matched == 0 && !hk_rec && (cur & combo_base) == combo_base) {
                 uint32_t hold = cur & hold_mask;
                 if (hold == btn_b)        matched = combo_ota;
                 else if (hold == btn_y)   matched = combo_boot;

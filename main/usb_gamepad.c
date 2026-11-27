@@ -942,6 +942,14 @@ bool usb_gamepad_set_hotkey(usb_gamepad_mode_t mode, uint32_t mask, const char *
     return true;
 }
 
+static volatile int64_t s_hk_rec_until_us = 0;
+void usb_gamepad_hotkey_rec(bool on) {
+    s_hk_rec_until_us = on ? (esp_timer_get_time() + 60000000LL) : 0;
+}
+bool usb_gamepad_hotkey_rec_active(void) {
+    return esp_timer_get_time() < s_hk_rec_until_us;
+}
+
 void usb_gamepad_reset_hotkeys(void) {
     nvs_handle_t h;
     if (nvs_open(NVS_NS_USB, NVS_READWRITE, &h) == ESP_OK) {

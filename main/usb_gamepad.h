@@ -35,6 +35,9 @@ void usb_gamepad_get_hotkeys(uint32_t out[USB_GAMEPAD_MODE_COUNT]);
 bool usb_gamepad_hotkey_check(usb_gamepad_mode_t mode, uint32_t mask, const char **why);
 bool usb_gamepad_set_hotkey(usb_gamepad_mode_t mode, uint32_t mask, const char **why);
 void usb_gamepad_reset_hotkeys(void);
+/* While recording from the Web UI, mode-switch combos are suspended (auto-expires after 60 s). */
+void usb_gamepad_hotkey_rec(bool on);
+bool usb_gamepad_hotkey_rec_active(void);
 
 uint8_t            usb_gamepad_get_max_players(void);
 bool               usb_gamepad_save_max_players(uint8_t count);
