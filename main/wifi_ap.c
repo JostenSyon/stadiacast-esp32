@@ -20,6 +20,9 @@
 
 static char   s_ap_ssid[33] = WIFI_AP_DEFAULT_SSID;
 static char   s_ap_pass[64] = WIFI_AP_DEFAULT_PASS;
+#if CONFIG_SPIRAM_MODE_QUAD
+_Static_assert(WIFI_AP_DEFAULT_TX_QDBM == 32, "quad boards must default to +8 dBm");
+#endif
 static int8_t s_ap_tx_qdbm  = WIFI_AP_DEFAULT_TX_QDBM;
 static esp_netif_t *s_ap_netif = NULL;
 
