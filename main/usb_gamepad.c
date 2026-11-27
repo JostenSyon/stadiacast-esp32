@@ -898,11 +898,22 @@ void usb_gamepad_get_hotkeys(uint32_t out[USB_HOTKEY_COUNT]) {
     memcpy(out, s_hotkeys, sizeof(s_hotkeys));
 }
 
-bool usb_gamepad_hotkey_check(int idx, uint32_t mask, const char **why) {
+static const char *const k_hk_names[USB_HOTKEY_COUNT] = {
+    "Stadia HID", "XInput", "DualShock 4", "Switch Pro", "PS3 (DS3)", "Auto-OTA update", "USB Bootloader"
+};
+
+static bool hk_conflicts(uint32_t a, uint32_t b) {
+    return a != 0 && b != 0 && ((a & b) == a || (a & b) == b);
+}
+
+/* Returns true if valid. On a clash with another action, *conflict is its index (else -1). */
+bool usb_gamepad_hotkey_check(int idx, uint32_t mask, const char **why, int *conflict) {
+    static char s_clash[64];
     const char *w = NULL;
+    if (conflict) *conflict = -1;
     hotkeys_load();
     if ((unsigned)idx >= (unsigned)USB_HOTKEY_COUNT) {
-        w = "Invalid mode";
+        w = "Invalid action";
     } else if (mask == 0) {
         return true; /* 0 = disabled */
     } else if (mask & ~HK_ALL_BUTTONS) {
@@ -913,9 +924,11 @@ bool usb_gamepad_hotkey_check(int idx, uint32_t mask, const char **why) {
         w = "Use at least 2 buttons";
     } else {
         for (int i = 0; i < USB_HOTKEY_COUNT; i++) {
-            if (i == idx || s_hotkeys[i] == 0) continue;
-            if ((mask & s_hotkeys[i]) == s_hotkeys[i] || (mask & s_hotkeys[i]) == mask) {
-                w = "Conflicts with another action's combo (same or contained)";
+            if (i == idx) continue;
+            if (hk_conflicts(mask, s_hotkeys[i])) {
+                snprintf(s_clash, sizeof(s_clash), "Already used by %s", k_hk_names[i]);
+                w = s_clash;
+                if (conflict) *conflict = i;
                 break;
             }
         }
@@ -924,23 +937,37 @@ bool usb_gamepad_hotkey_check(int idx, uint32_t mask, const char **why) {
     return w == NULL;
 }
 
-bool usb_gamepad_set_hotkey(int idx, uint32_t mask, const char **why) {
-    if (!usb_gamepad_hotkey_check(idx, mask, why)) return false;
+static bool hk_store(int idx, uint32_t mask) {
     nvs_handle_t h;
-    if (nvs_open(NVS_NS_USB, NVS_READWRITE, &h) != ESP_OK) {
-        if (why) *why = "NVS error";
-        return false;
-    }
+    if (nvs_open(NVS_NS_USB, NVS_READWRITE, &h) != ESP_OK) return false;
     char key[8];
     snprintf(key, sizeof(key), NVS_KEY_HOTKEY_FMT, idx);
     esp_err_t err = nvs_set_u32(h, key, mask);
     if (err == ESP_OK) err = nvs_commit(h);
     nvs_close(h);
-    if (err != ESP_OK) {
+    if (err != ESP_OK) return false;
+    s_hotkeys[idx] = mask;
+    return true;
+}
+
+/* force=true: actions whose combo clashes with the new one are set to Disabled (0). */
+bool usb_gamepad_set_hotkey(int idx, uint32_t mask, bool force, const char **why, int *conflict) {
+    const char *w = NULL;
+    int c = -1;
+    if (!usb_gamepad_hotkey_check(idx, mask, &w, &c)) {
+        if (!(force && c >= 0)) {
+            if (why) *why = w;
+            if (conflict) *conflict = c;
+            return false;
+        }
+        for (int i = 0; i < USB_HOTKEY_COUNT; i++) {
+            if (i != idx && hk_conflicts(mask, s_hotkeys[i])) (void)hk_store(i, 0);
+        }
+    }
+    if (!hk_store(idx, mask)) {
         if (why) *why = "NVS error";
         return false;
     }
-    s_hotkeys[idx] = mask;
     return true;
 }
 

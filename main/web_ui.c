@@ -295,12 +295,16 @@ static const char k_index_html[] =
 "function hkTxt(m){if(!m)return 'Disabled';const t=[];for(let i=0;i<17;i++)if(m&(1<<i))t.push(BN[i]);return t.join(' + ');}"
 "function drawHk(){const el=document.getElementById('hkList');if(!el)return;"
 "el.innerHTML=ACTS.map((n,i)=>'<div class=row><span style=flex:1>'+n+'</span><span style=font-family:monospace;font-size:.85rem>'+"
-"(hkRec===i?'Press the combo...':hkTxt(hk[i]))+'</span><button class=sec onclick=recHk('+i+')>'+(hkRec===i?'Cancel':'Record')+'</button></div>').join('');}"
+"(hkRec===i?'Press the combo...':hkTxt(hk[i]))+'</span><button class=sec onclick=recHk('+i+')>'+(hkRec===i?'Cancel':'Record')+'</button><button class=sec onclick=clearHk('+i+')>Clear</button></div>').join('');}"
 "function stopRec(){clearInterval(hkT);hkT=null;hkRec=-1;hkPeak=0;drawHk();fetch('/api/settings',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({hotkey_rec:false})}).catch(()=>{});}"
 "function recHk(i){if(hkRec===i){stopRec();return;}clearInterval(hkT);hkRec=i;hkPeak=0;drawHk();"
 "fetch('/api/settings',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({hotkey_rec:true})}).catch(()=>{});hkT=setInterval(recTick,80);}"
 "async function recTick(){try{const r=await fetch('/api/input?slot=0');const d=await r.json();const b=d.b>>>0;"
-"if(b){if(pc(b)>=pc(hkPeak))hkPeak=b;}else if(hkPeak){const m=hkPeak,i=hkRec;stopRec();await postSet({hotkey_mode:i,hotkey_mask:m},'hkMsg');}}catch(e){}}"
+"if(b){if(pc(b)>=pc(hkPeak))hkPeak=b;}else if(hkPeak){const m=hkPeak,i=hkRec;stopRec();await saveHk(i,m,false);}}catch(e){}}"
+"async function saveHk(i,m,f){try{const r=await fetch('/api/settings',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({hotkey_mode:i,hotkey_mask:m,hotkey_force:f})});"
+"const d=await r.json();if(!d.ok&&d.conflict>=0&&!f&&confirm(d.msg+'. Reassign it to '+ACTS[i]+'? ('+ACTS[d.conflict]+' will be Disabled)')){return saveHk(i,m,true);}"
+"msg('hkMsg',d.msg||(d.ok?'Saved':'Failed'),!d.ok);poll();}catch(e){msg('hkMsg','Request failed',true);}}"
+"function clearHk(i){saveHk(i,0,false);}"
 "function resetHk(){postSet({hotkeys_reset:true},'hkMsg');}"
 "async function testRumble(){const sl=document.getElementById('vizSlot').value||0;try{await fetch('/api/rumble?slot='+sl,{method:'POST'});}catch(e){}}"
 "poll();setInterval(poll,3000);"
@@ -474,15 +478,17 @@ static esp_err_t post_api_settings(httpd_req_t *req) {
     {
         cJSON *hkm = cJSON_GetObjectItem(j, "hotkey_mode");
         cJSON *hkk = cJSON_GetObjectItem(j, "hotkey_mask");
+        cJSON *hkf = cJSON_GetObjectItem(j, "hotkey_force");
         if (hkm && hkk && cJSON_IsNumber(hkm) && cJSON_IsNumber(hkk)) {
             const char *why = NULL;
+            int conflict = -1;
             bool in_range = hkm->valueint >= 0 && hkm->valueint < USB_HOTKEY_COUNT &&
                             hkk->valuedouble >= 0 && hkk->valuedouble <= 4294967295.0;
-            if (!in_range || !usb_gamepad_set_hotkey(hkm->valueint,
-                                                     (uint32_t)hkk->valuedouble, &why)) {
-                static char s_hk_err[128];
-                snprintf(s_hk_err, sizeof(s_hk_err), "{\"ok\":false,\"msg\":\"%s\"}",
-                         in_range && why ? why : "Invalid hotkey");
+            if (!in_range || !usb_gamepad_set_hotkey(hkm->valueint, (uint32_t)hkk->valuedouble,
+                                                     hkf && cJSON_IsTrue(hkf), &why, &conflict)) {
+                static char s_hk_err[160];
+                snprintf(s_hk_err, sizeof(s_hk_err), "{\"ok\":false,\"conflict\":%d,\"msg\":\"%s\"}",
+                         conflict, in_range && why ? why : "Invalid hotkey");
                 cJSON_Delete(j);
                 return send_json(req, "400 Bad Request", s_hk_err);
             }

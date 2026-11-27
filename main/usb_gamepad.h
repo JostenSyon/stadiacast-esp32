@@ -35,8 +35,8 @@ bool               usb_gamepad_save_mode(usb_gamepad_mode_t mode);
 #define USB_HOTKEY_OTA          5
 #define USB_HOTKEY_BOOTLOADER   6
 void usb_gamepad_get_hotkeys(uint32_t out[USB_HOTKEY_COUNT]);
-bool usb_gamepad_hotkey_check(int idx, uint32_t mask, const char **why);
-bool usb_gamepad_set_hotkey(int idx, uint32_t mask, const char **why);
+bool usb_gamepad_hotkey_check(int idx, uint32_t mask, const char **why, int *conflict);
+bool usb_gamepad_set_hotkey(int idx, uint32_t mask, bool force, const char **why, int *conflict);
 void usb_gamepad_reset_hotkeys(void);
 /* While recording from the Web UI, mode-switch combos are suspended (auto-expires after 60 s). */
 void usb_gamepad_hotkey_rec(bool on);
