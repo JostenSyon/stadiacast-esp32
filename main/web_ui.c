@@ -101,6 +101,13 @@ static const char k_index_html[] =
 "<div id=pSlots style='display:none;margin-top:10px;gap:6px;flex-wrap:wrap'></div>"
 "<div id=otaMsg class=msg></div></div>"
 
+"<div class=card><h2 style='margin:0'>Mode Hotkeys</h2>"
+"<small>Hold the combo for 2 s on the controller to switch USB mode. Press Record, then press and release the buttons you want "
+"(Assistant/Capture cannot be combined with other buttons).</small>"
+"<div id=hkList style='margin-top:10px'></div>"
+"<div class=row style='margin-top:8px'><button class=sec onclick='resetHk()'>Reset defaults</button></div>"
+"<div id=hkMsg class=msg></div></div>"
+
 "<div class=card><div class=row style='justify-content:space-between'>"
 "<h2 style='margin:0'>Live Controller Visualizer</h2>"
 "<div style='display:flex;gap:8px;align-items:center'>"
@@ -211,6 +218,7 @@ static const char k_index_html[] =
 "document.getElementById('batt').textContent=d.battery_pct>=0?d.battery_pct+'%':'Waiting...';"
 "const MODES=['Stadia HID','XInput','DualShock 4','Switch Pro','PS3 (DS3)'];"
 "document.getElementById('mode').textContent=(MODES[d.usb_mode]||'Unknown')+(mp>1?' ('+mp+'P)':'');"
+"if(d.hotkeys){hk=d.hotkeys;if(hkRec<0)drawHk();}"
 "document.getElementById('hs').textContent=mp>1?'Disabled (>1P)':(d.ready?(d.headset?'Plugged In':'Built-in Mic'):'--');"
 "curMute=!!d.mic_muted;document.getElementById('mic').textContent=mp>1?'Disabled (>1P)':(curMute?'Muted':'Live');"
 "document.getElementById('btnMute').textContent=curMute?'Unmute Mic':'Mute Mic';"
@@ -280,6 +288,18 @@ static const char k_index_html[] =
 "document.getElementById('rTxt').textContent='X: '+d.rx+' ('+Math.round(d.rx*100/32767)+'%)\\nY: '+d.ry+' ('+Math.round(d.ry*100/32767)+'%)';"
 "BTNS.forEach(([bit])=>{const el=document.getElementById('b_'+bit);if(el)el.className='bchip'+((d.b&(1<<bit))?' on':'');});"
 "}catch(e){}vizBusy=false;}"
+"const BN=['Up','Down','Left','Right','Menu','Options','L3','R3','L1','R1','Assistant','Capture','A','B','X','Y','Stadia'];"
+"let hk=[],hkRec=-1,hkPeak=0,hkT=null;"
+"function pc(x){let c=0;while(x){c+=x&1;x>>>=1;}return c;}"
+"function hkTxt(m){if(!m)return 'Disabled';const t=[];for(let i=0;i<17;i++)if(m&(1<<i))t.push(BN[i]);return t.join(' + ');}"
+"function drawHk(){const el=document.getElementById('hkList');if(!el)return;"
+"el.innerHTML=MODES.map((n,i)=>'<div class=row><span style=flex:1>'+n+'</span><span style=font-family:monospace;font-size:.85rem>'+"
+"(hkRec===i?'Press the combo...':hkTxt(hk[i]))+'</span><button class=sec onclick=recHk('+i+')>'+(hkRec===i?'Cancel':'Record')+'</button></div>').join('');}"
+"function stopRec(){clearInterval(hkT);hkT=null;hkRec=-1;hkPeak=0;drawHk();}"
+"function recHk(i){if(hkRec===i){stopRec();return;}clearInterval(hkT);hkRec=i;hkPeak=0;drawHk();hkT=setInterval(recTick,80);}"
+"async function recTick(){try{const r=await fetch('/api/input?slot=0');const d=await r.json();const b=d.b>>>0;"
+"if(b){if(pc(b)>=pc(hkPeak))hkPeak=b;}else if(hkPeak){const m=hkPeak,i=hkRec;stopRec();await postSet({hotkey_mode:i,hotkey_mask:m},'hkMsg');}}catch(e){}}"
+"function resetHk(){postSet({hotkeys_reset:true},'hkMsg');}"
 "async function testRumble(){const sl=document.getElementById('vizSlot').value||0;try{await fetch('/api/rumble?slot='+sl,{method:'POST'});}catch(e){}}"
 "poll();setInterval(poll,3000);"
 "</script></body></html>";
@@ -326,6 +346,17 @@ static esp_err_t get_api_status(httpd_req_t *req) {
     cJSON_AddNumberToObject(root, "rssi_dbm", rssi0);
     cJSON_AddBoolToObject(root, "headset", stadia_transport_is_headset_plugged());
     cJSON_AddNumberToObject(root, "usb_mode", (int)usb_gamepad_get_mode());
+    {
+        uint32_t hk[USB_GAMEPAD_MODE_COUNT];
+        usb_gamepad_get_hotkeys(hk);
+        cJSON *ha = cJSON_CreateArray();
+        if (ha) {
+            for (int i = 0; i < (int)USB_GAMEPAD_MODE_COUNT; i++) {
+                cJSON_AddItemToArray(ha, cJSON_CreateNumber((double)hk[i]));
+            }
+            cJSON_AddItemToObject(root, "hotkeys", ha);
+        }
+    }
     cJSON_AddNumberToObject(root, "max_players", (int)max_p);
     cJSON_AddNumberToObject(root, "connected_count", stadia_transport_get_connected_count());
     cJSON_AddBoolToObject(root, "game_hs", stadia_transport_is_slot_game_ready(0));
@@ -429,6 +460,28 @@ static esp_err_t post_api_settings(httpd_req_t *req) {
     if ((it = cJSON_GetObjectItem(j, "ble_auto")) && cJSON_IsBool(it)) {
         ble_provision_set_auto(cJSON_IsTrue(it));
         msg = cJSON_IsTrue(it) ? "BLE auto-provisioning enabled" : "BLE auto-provisioning disabled";
+    }
+    if ((it = cJSON_GetObjectItem(j, "hotkeys_reset")) && cJSON_IsTrue(it)) {
+        usb_gamepad_reset_hotkeys();
+        msg = "Hotkeys reset to defaults";
+    }
+    {
+        cJSON *hkm = cJSON_GetObjectItem(j, "hotkey_mode");
+        cJSON *hkk = cJSON_GetObjectItem(j, "hotkey_mask");
+        if (hkm && hkk && cJSON_IsNumber(hkm) && cJSON_IsNumber(hkk)) {
+            const char *why = NULL;
+            bool in_range = hkm->valueint >= 0 && hkm->valueint < (int)USB_GAMEPAD_MODE_COUNT &&
+                            hkk->valuedouble >= 0 && hkk->valuedouble <= 4294967295.0;
+            if (!in_range || !usb_gamepad_set_hotkey((usb_gamepad_mode_t)hkm->valueint,
+                                                     (uint32_t)hkk->valuedouble, &why)) {
+                static char s_hk_err[128];
+                snprintf(s_hk_err, sizeof(s_hk_err), "{\"ok\":false,\"msg\":\"%s\"}",
+                         in_range && why ? why : "Invalid hotkey");
+                cJSON_Delete(j);
+                return send_json(req, "400 Bad Request", s_hk_err);
+            }
+            msg = "Hotkey saved";
+        }
     }
     if ((it = cJSON_GetObjectItem(j, "usb_mode")) && cJSON_IsNumber(it)) {
         if (it->valueint < 0 || it->valueint >= (int)USB_GAMEPAD_MODE_COUNT) {

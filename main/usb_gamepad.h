@@ -27,6 +27,15 @@ const char        *usb_gamepad_mode_name(usb_gamepad_mode_t mode);
 bool               usb_gamepad_mode_has_audio(usb_gamepad_mode_t mode);
 bool               usb_gamepad_save_mode(usb_gamepad_mode_t mode);
 
+/* Configurable mode-switch hotkeys: one button bitmask per usb_gamepad_mode_t
+ * (bit numbers as in the Stadia input report: 0-3 D-pad, 4 Menu, 5 Options, 6 L3, 7 R3,
+ * 8 L1, 9 R1, 10 Assistant, 11 Capture, 12 A, 13 B, 14 X, 15 Y, 16 Stadia).
+ * The combo must be held exactly (no other button) for 2 s. Persisted in NVS. */
+void usb_gamepad_get_hotkeys(uint32_t out[USB_GAMEPAD_MODE_COUNT]);
+bool usb_gamepad_hotkey_check(usb_gamepad_mode_t mode, uint32_t mask, const char **why);
+bool usb_gamepad_set_hotkey(usb_gamepad_mode_t mode, uint32_t mask, const char **why);
+void usb_gamepad_reset_hotkeys(void);
+
 uint8_t            usb_gamepad_get_max_players(void);
 bool               usb_gamepad_save_max_players(uint8_t count);
 

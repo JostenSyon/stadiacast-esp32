@@ -1719,13 +1719,13 @@ static void stadia_transport_task(void *arg) {
             const uint32_t btn_y      = (1u << 15);
             const uint32_t hold_mask  = btn_a | btn_b | btn_x | btn_y | btn_l1 | btn_r1 | btn_opt;
             const uint32_t combo_base   = btn_asst | btn_cap;
-            const uint32_t combo_stadia = combo_base | btn_a;
-            const uint32_t combo_xinput = combo_base | btn_x;
-            const uint32_t combo_ds4    = combo_base | btn_l1;
-            const uint32_t combo_switch = combo_base | btn_r1;
-            const uint32_t combo_ps3    = combo_base | btn_opt;
             const uint32_t combo_ota    = combo_base | btn_b;
             const uint32_t combo_boot   = combo_base | btn_y;
+            /* Mode-switch combos are user-configurable (Web UI, stored in NVS). Assistant/Capture
+             * overwrite other buttons in the controller report, so they are not allowed there. */
+            uint32_t mode_hk[USB_GAMEPAD_MODE_COUNT];
+            usb_gamepad_get_hotkeys(mode_hk);
+            const uint32_t MODE_TAG = 0x80000000u;
 
             uint32_t cur = P->last_set ? P->last_buttons : 0;
             uint32_t rising = cur & ~P->prev_btn;
@@ -1789,14 +1789,15 @@ static void stadia_transport_task(void *arg) {
             }
 
             uint32_t matched = 0;
-            if ((cur & combo_base) == combo_base) {
+            for (int m = 0; m < USB_GAMEPAD_MODE_COUNT; m++) {
+                if (mode_hk[m] != 0 && (cur & 0x1FFFFu) == mode_hk[m]) {
+                    matched = MODE_TAG | (uint32_t)m;
+                    break;
+                }
+            }
+            if (matched == 0 && (cur & combo_base) == combo_base) {
                 uint32_t hold = cur & hold_mask;
-                if (hold == btn_a)        matched = combo_stadia;
-                else if (hold == btn_x)   matched = combo_xinput;
-                else if (hold == btn_l1)  matched = combo_ds4;
-                else if (hold == btn_r1)  matched = combo_switch;
-                else if (hold == btn_opt) matched = combo_ps3;
-                else if (hold == btn_b)   matched = combo_ota;
+                if (hold == btn_b)        matched = combo_ota;
                 else if (hold == btn_y)   matched = combo_boot;
             }
 
@@ -1831,12 +1832,9 @@ static void stadia_transport_task(void *arg) {
                         }
                         ota_updater_reboot_clean(true);
                     } else {
-                        usb_gamepad_mode_t target = USB_GAMEPAD_MODE_STADIA_HID;
-                        int pulses = 1;
-                        if (matched == combo_xinput)      { target = USB_GAMEPAD_MODE_XINPUT;     pulses = 2; }
-                        else if (matched == combo_ds4)    { target = USB_GAMEPAD_MODE_DS4;        pulses = 2; }
-                        else if (matched == combo_switch) { target = USB_GAMEPAD_MODE_SWITCH_PRO; pulses = 3; }
-                        else if (matched == combo_ps3)    { target = USB_GAMEPAD_MODE_PS3;        pulses = 4; }
+                        usb_gamepad_mode_t target = (usb_gamepad_mode_t)(matched & 0xFFu);
+                        static const int k_pulses[USB_GAMEPAD_MODE_COUNT] = { 1, 2, 2, 3, 4 };
+                        int pulses = k_pulses[target];
                         ESP_LOGI(TAG, "[P%d] Mode combo triggered -> switching USB mode to %s",
                                  slot + 1, usb_gamepad_mode_name(target));
                         (void)usb_gamepad_save_mode(target);
