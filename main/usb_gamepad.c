@@ -864,23 +864,25 @@ bool usb_gamepad_save_mode(usb_gamepad_mode_t mode) {
 #define HK_ALL_BUTTONS  0x1FFFFu            /* bits 0..16 */
 #define HK_FORBIDDEN    ((1u << 10) | (1u << 11)) /* Assistant/Capture override other buttons in the report */
 
-/* Defaults: Menu + Options + (A | X | L1 | R1 | L3) */
-static const uint32_t k_hk_default[USB_GAMEPAD_MODE_COUNT] = {
+/* Defaults: Menu + Options + (A | X | L1 | R1 | L3 | B=OTA | Y=bootloader) */
+static const uint32_t k_hk_default[USB_HOTKEY_COUNT] = {
     [USB_GAMEPAD_MODE_STADIA_HID] = (1u << 4) | (1u << 5) | (1u << 12),
     [USB_GAMEPAD_MODE_XINPUT]     = (1u << 4) | (1u << 5) | (1u << 14),
     [USB_GAMEPAD_MODE_DS4]        = (1u << 4) | (1u << 5) | (1u << 8),
     [USB_GAMEPAD_MODE_SWITCH_PRO] = (1u << 4) | (1u << 5) | (1u << 9),
     [USB_GAMEPAD_MODE_PS3]        = (1u << 4) | (1u << 5) | (1u << 6),
+    [USB_HOTKEY_OTA]              = (1u << 4) | (1u << 5) | (1u << 13), /* + B */
+    [USB_HOTKEY_BOOTLOADER]       = (1u << 4) | (1u << 5) | (1u << 15), /* + Y */
 };
-static uint32_t s_hotkeys[USB_GAMEPAD_MODE_COUNT];
+static uint32_t s_hotkeys[USB_HOTKEY_COUNT];
 static bool     s_hotkeys_loaded = false;
 
 static void hotkeys_load(void) {
     if (s_hotkeys_loaded) return;
-    for (int i = 0; i < USB_GAMEPAD_MODE_COUNT; i++) s_hotkeys[i] = k_hk_default[i];
+    for (int i = 0; i < USB_HOTKEY_COUNT; i++) s_hotkeys[i] = k_hk_default[i];
     nvs_handle_t h;
     if (nvs_open(NVS_NS_USB, NVS_READONLY, &h) == ESP_OK) {
-        for (int i = 0; i < USB_GAMEPAD_MODE_COUNT; i++) {
+        for (int i = 0; i < USB_HOTKEY_COUNT; i++) {
             char key[8];
             snprintf(key, sizeof(key), NVS_KEY_HOTKEY_FMT, i);
             uint32_t v = 0;
@@ -891,15 +893,15 @@ static void hotkeys_load(void) {
     s_hotkeys_loaded = true;
 }
 
-void usb_gamepad_get_hotkeys(uint32_t out[USB_GAMEPAD_MODE_COUNT]) {
+void usb_gamepad_get_hotkeys(uint32_t out[USB_HOTKEY_COUNT]) {
     hotkeys_load();
     memcpy(out, s_hotkeys, sizeof(s_hotkeys));
 }
 
-bool usb_gamepad_hotkey_check(usb_gamepad_mode_t mode, uint32_t mask, const char **why) {
+bool usb_gamepad_hotkey_check(int idx, uint32_t mask, const char **why) {
     const char *w = NULL;
     hotkeys_load();
-    if ((unsigned)mode >= (unsigned)USB_GAMEPAD_MODE_COUNT) {
+    if ((unsigned)idx >= (unsigned)USB_HOTKEY_COUNT) {
         w = "Invalid mode";
     } else if (mask == 0) {
         return true; /* 0 = disabled */
@@ -910,10 +912,10 @@ bool usb_gamepad_hotkey_check(usb_gamepad_mode_t mode, uint32_t mask, const char
     } else if (__builtin_popcount(mask) < 2) {
         w = "Use at least 2 buttons";
     } else {
-        for (int i = 0; i < USB_GAMEPAD_MODE_COUNT; i++) {
-            if (i == (int)mode || s_hotkeys[i] == 0) continue;
+        for (int i = 0; i < USB_HOTKEY_COUNT; i++) {
+            if (i == idx || s_hotkeys[i] == 0) continue;
             if ((mask & s_hotkeys[i]) == s_hotkeys[i] || (mask & s_hotkeys[i]) == mask) {
-                w = "Conflicts with another mode's combo (same or contained)";
+                w = "Conflicts with another action's combo (same or contained)";
                 break;
             }
         }
@@ -922,15 +924,15 @@ bool usb_gamepad_hotkey_check(usb_gamepad_mode_t mode, uint32_t mask, const char
     return w == NULL;
 }
 
-bool usb_gamepad_set_hotkey(usb_gamepad_mode_t mode, uint32_t mask, const char **why) {
-    if (!usb_gamepad_hotkey_check(mode, mask, why)) return false;
+bool usb_gamepad_set_hotkey(int idx, uint32_t mask, const char **why) {
+    if (!usb_gamepad_hotkey_check(idx, mask, why)) return false;
     nvs_handle_t h;
     if (nvs_open(NVS_NS_USB, NVS_READWRITE, &h) != ESP_OK) {
         if (why) *why = "NVS error";
         return false;
     }
     char key[8];
-    snprintf(key, sizeof(key), NVS_KEY_HOTKEY_FMT, (int)mode);
+    snprintf(key, sizeof(key), NVS_KEY_HOTKEY_FMT, idx);
     esp_err_t err = nvs_set_u32(h, key, mask);
     if (err == ESP_OK) err = nvs_commit(h);
     nvs_close(h);
@@ -938,7 +940,7 @@ bool usb_gamepad_set_hotkey(usb_gamepad_mode_t mode, uint32_t mask, const char *
         if (why) *why = "NVS error";
         return false;
     }
-    s_hotkeys[mode] = mask;
+    s_hotkeys[idx] = mask;
     return true;
 }
 
@@ -953,7 +955,7 @@ bool usb_gamepad_hotkey_rec_active(void) {
 void usb_gamepad_reset_hotkeys(void) {
     nvs_handle_t h;
     if (nvs_open(NVS_NS_USB, NVS_READWRITE, &h) == ESP_OK) {
-        for (int i = 0; i < USB_GAMEPAD_MODE_COUNT; i++) {
+        for (int i = 0; i < USB_HOTKEY_COUNT; i++) {
             char key[8];
             snprintf(key, sizeof(key), NVS_KEY_HOTKEY_FMT, i);
             (void)nvs_erase_key(h, key);
@@ -961,7 +963,7 @@ void usb_gamepad_reset_hotkeys(void) {
         (void)nvs_commit(h);
         nvs_close(h);
     }
-    for (int i = 0; i < USB_GAMEPAD_MODE_COUNT; i++) s_hotkeys[i] = k_hk_default[i];
+    for (int i = 0; i < USB_HOTKEY_COUNT; i++) s_hotkeys[i] = k_hk_default[i];
     s_hotkeys_loaded = true;
 }
 

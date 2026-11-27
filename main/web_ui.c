@@ -102,7 +102,7 @@ static const char k_index_html[] =
 "<div id=otaMsg class=msg></div></div>"
 
 "<div class=card><h2 style='margin:0'>Mode Hotkeys</h2>"
-"<small>Hold the combo for 2 s on the controller to switch USB mode. Press Record, then press and release the buttons you want "
+"<small>Hold the combo for 2 s on the controller to switch USB mode, start the Auto-OTA update or enter the USB bootloader. Press Record, then press and release the buttons you want "
 "(Assistant/Capture cannot be combined with other buttons).</small>"
 "<div id=hkList style='margin-top:10px'></div>"
 "<div class=row style='margin-top:8px'><button class=sec onclick='resetHk()'>Reset defaults</button></div>"
@@ -288,12 +288,13 @@ static const char k_index_html[] =
 "BTNS.forEach(([bit])=>{const el=document.getElementById('b_'+bit);if(el)el.className='bchip'+((d.b&(1<<bit))?' on':'');});"
 "}catch(e){}vizBusy=false;}"
 "const MODES=['Stadia HID','XInput','DualShock 4','Switch Pro','PS3 (DS3)'];"
+"const ACTS=MODES.concat(['Auto-OTA update','USB Bootloader']);"
 "const BN=['Up','Down','Left','Right','Menu','Options','L3','R3','L1','R1','Assistant','Capture','A','B','X','Y','Stadia'];"
 "let hk=[],hkRec=-1,hkPeak=0,hkT=null;"
 "function pc(x){let c=0;while(x){c+=x&1;x>>>=1;}return c;}"
 "function hkTxt(m){if(!m)return 'Disabled';const t=[];for(let i=0;i<17;i++)if(m&(1<<i))t.push(BN[i]);return t.join(' + ');}"
 "function drawHk(){const el=document.getElementById('hkList');if(!el)return;"
-"el.innerHTML=MODES.map((n,i)=>'<div class=row><span style=flex:1>'+n+'</span><span style=font-family:monospace;font-size:.85rem>'+"
+"el.innerHTML=ACTS.map((n,i)=>'<div class=row><span style=flex:1>'+n+'</span><span style=font-family:monospace;font-size:.85rem>'+"
 "(hkRec===i?'Press the combo...':hkTxt(hk[i]))+'</span><button class=sec onclick=recHk('+i+')>'+(hkRec===i?'Cancel':'Record')+'</button></div>').join('');}"
 "function stopRec(){clearInterval(hkT);hkT=null;hkRec=-1;hkPeak=0;drawHk();fetch('/api/settings',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({hotkey_rec:false})}).catch(()=>{});}"
 "function recHk(i){if(hkRec===i){stopRec();return;}clearInterval(hkT);hkRec=i;hkPeak=0;drawHk();"
@@ -348,11 +349,11 @@ static esp_err_t get_api_status(httpd_req_t *req) {
     cJSON_AddBoolToObject(root, "headset", stadia_transport_is_headset_plugged());
     cJSON_AddNumberToObject(root, "usb_mode", (int)usb_gamepad_get_mode());
     {
-        uint32_t hk[USB_GAMEPAD_MODE_COUNT];
+        uint32_t hk[USB_HOTKEY_COUNT];
         usb_gamepad_get_hotkeys(hk);
         cJSON *ha = cJSON_CreateArray();
         if (ha) {
-            for (int i = 0; i < (int)USB_GAMEPAD_MODE_COUNT; i++) {
+            for (int i = 0; i < USB_HOTKEY_COUNT; i++) {
                 cJSON_AddItemToArray(ha, cJSON_CreateNumber((double)hk[i]));
             }
             cJSON_AddItemToObject(root, "hotkeys", ha);
@@ -475,9 +476,9 @@ static esp_err_t post_api_settings(httpd_req_t *req) {
         cJSON *hkk = cJSON_GetObjectItem(j, "hotkey_mask");
         if (hkm && hkk && cJSON_IsNumber(hkm) && cJSON_IsNumber(hkk)) {
             const char *why = NULL;
-            bool in_range = hkm->valueint >= 0 && hkm->valueint < (int)USB_GAMEPAD_MODE_COUNT &&
+            bool in_range = hkm->valueint >= 0 && hkm->valueint < USB_HOTKEY_COUNT &&
                             hkk->valuedouble >= 0 && hkk->valuedouble <= 4294967295.0;
-            if (!in_range || !usb_gamepad_set_hotkey((usb_gamepad_mode_t)hkm->valueint,
+            if (!in_range || !usb_gamepad_set_hotkey(hkm->valueint,
                                                      (uint32_t)hkk->valuedouble, &why)) {
                 static char s_hk_err[128];
                 snprintf(s_hk_err, sizeof(s_hk_err), "{\"ok\":false,\"msg\":\"%s\"}",

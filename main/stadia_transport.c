@@ -1708,22 +1708,12 @@ static void stadia_transport_task(void *arg) {
             const uint32_t btn_down   = (1u << 1);
             const uint32_t btn_left   = (1u << 2);
             const uint32_t btn_right  = (1u << 3);
-            const uint32_t btn_opt    = (1u << 5);
-            const uint32_t btn_l1     = (1u << 8);
-            const uint32_t btn_r1     = (1u << 9);
             const uint32_t btn_asst   = (1u << 10);
             const uint32_t btn_cap    = (1u << 11);
-            const uint32_t btn_a      = (1u << 12);
-            const uint32_t btn_b      = (1u << 13);
-            const uint32_t btn_x      = (1u << 14);
-            const uint32_t btn_y      = (1u << 15);
-            const uint32_t hold_mask  = btn_a | btn_b | btn_x | btn_y | btn_l1 | btn_r1 | btn_opt;
             const uint32_t combo_base   = btn_asst | btn_cap;
-            const uint32_t combo_ota    = combo_base | btn_b;
-            const uint32_t combo_boot   = combo_base | btn_y;
             /* Mode-switch combos are user-configurable (Web UI, stored in NVS). Assistant/Capture
              * overwrite other buttons in the controller report, so they are not allowed there. */
-            uint32_t mode_hk[USB_GAMEPAD_MODE_COUNT];
+            uint32_t mode_hk[USB_HOTKEY_COUNT];
             usb_gamepad_get_hotkeys(mode_hk);
             const uint32_t MODE_TAG = 0x80000000u;
 
@@ -1790,16 +1780,11 @@ static void stadia_transport_task(void *arg) {
 
             uint32_t matched = 0;
             const bool hk_rec = usb_gamepad_hotkey_rec_active();
-            for (int m = 0; !hk_rec && m < USB_GAMEPAD_MODE_COUNT; m++) {
+            for (int m = 0; !hk_rec && m < USB_HOTKEY_COUNT; m++) {
                 if (mode_hk[m] != 0 && (cur & 0x1FFFFu) == mode_hk[m]) {
                     matched = MODE_TAG | (uint32_t)m;
                     break;
                 }
-            }
-            if (matched == 0 && !hk_rec && (cur & combo_base) == combo_base) {
-                uint32_t hold = cur & hold_mask;
-                if (hold == btn_b)        matched = combo_ota;
-                else if (hold == btn_y)   matched = combo_boot;
             }
 
             if (matched != 0) {
@@ -1808,7 +1793,7 @@ static void stadia_transport_task(void *arg) {
                     P->combo_active = matched;
                     P->combo_start_us = now;
                 } else if ((now - P->combo_start_us) >= 2000000) {
-                    if (matched == combo_ota) {
+                    if ((matched & 0xFFu) == USB_HOTKEY_OTA) {
                         if (!ota_updater_schedule_sta_ota()) {
                             ESP_LOGW(TAG, "Auto-OTA combo ignored: configure Home Wi-Fi at http://192.168.4.1 first");
                             haptic_start(P, 1, 0x3500);
@@ -1823,7 +1808,7 @@ static void stadia_transport_task(void *arg) {
                             }
                             ota_updater_reboot_clean(false);
                         }
-                    } else if (matched == combo_boot) {
+                    } else if ((matched & 0xFFu) == USB_HOTKEY_BOOTLOADER) {
                         ESP_LOGI(TAG, "Bootloader combo triggered -> entering USB ROM Download Mode");
                         for (int p = 0; p < 4; p++) {
                             if (P->game.handshake_done) send_game_rumble(P, 0xA000, 0xA000);
