@@ -1,4 +1,5 @@
 /* Phase 1: DNS Sink (UDP 53) + SNTP Server (UDP 123) in one select() task. */
+#include <stdbool.h>
 #include <stdio.h>
 #include <string.h>
 #include <stdint.h>
@@ -24,9 +25,13 @@
 /* Redirect all A queries to the SoftAP IP */
 static const uint8_t SOFTAP_IP[4] = { 192, 168, 4, 1 };
 
-/* RFC 1035: build a DNS response for a query */
+/* RFC 1035: build a DNS response for a query. resp_cap is the real capacity of
+ * `resp` - every write is bounded against it, not just against the query length,
+ * so a crafted query whose question section nearly fills resp_cap can no longer
+ * make the trailing 16-byte answer RR write past the end of `resp`. */
 static size_t dns_build_response(const uint8_t *query, size_t qlen, int rcode_nxdomain,
-                                 const uint8_t *answer_ip, uint8_t *resp) {
+                                 const uint8_t *answer_ip, uint8_t *resp, size_t resp_cap) {
+    if (resp_cap < 12) return 0; /* not even room for the header */
     /* Copy header (12 bytes) */
     memcpy(resp, query, 12);
     /* Clean flags: QR=1, RD echoed from query; RA=1. */
@@ -36,6 +41,8 @@ static size_t dns_build_response(const uint8_t *query, size_t qlen, int rcode_nx
     resp[4] = 0; resp[5] = 1; /* QDCOUNT = 1 */
     resp[6] = 0; resp[7] = (answer_ip && !rcode_nxdomain) ? 1 : 0; /* ANCOUNT */
     resp[8] = 0; resp[9] = 0; resp[10] = 0; resp[11] = 0;
+
+    bool want_answer = (answer_ip && !rcode_nxdomain);
 
     /* Copy the question section (from offset 12) */
     size_t pos = 12;
@@ -48,13 +55,19 @@ static size_t dns_build_response(const uint8_t *query, size_t qlen, int rcode_nx
         }
         if (off < qlen) off++;
         q_end = off + 4; /* QTYPE + QCLASS */
-        if (q_end > qlen) q_end = qlen; /* bounds check */
+        if (q_end > qlen) q_end = qlen; /* bounds check against the query */
     }
-    if (q_end > pos) memcpy(resp + pos, query + pos, q_end - pos);
-    pos += q_end - pos;
+    /* Leave room for the 16-byte answer RR appended below, so copying the question
+     * can never push `pos` past resp_cap once that RR is appended. */
+    size_t max_q_end = want_answer && resp_cap > 16 ? resp_cap - 16 : resp_cap;
+    if (q_end > max_q_end) q_end = max_q_end;
+    if (q_end < pos) q_end = pos;
 
-    /* Append answer RR if applicable */
-    if (answer_ip && !rcode_nxdomain) {
+    if (q_end > pos) memcpy(resp + pos, query + pos, q_end - pos);
+    pos = q_end;
+
+    /* Append answer RR if applicable and there is room left in resp_cap. */
+    if (want_answer && pos + 16 <= resp_cap) {
         resp[pos++] = 0xC0; resp[pos++] = 0x0C; /* Name: pointer to offset 12 */
         resp[pos++] = 0x00; resp[pos++] = 0x01; /* TYPE=A */
         resp[pos++] = 0x00; resp[pos++] = 0x01; /* CLASS=IN */
@@ -62,11 +75,18 @@ static size_t dns_build_response(const uint8_t *query, size_t qlen, int rcode_nx
         resp[pos++] = 0x00; resp[pos++] = 0x04; /* RDLENGTH=4 */
         memcpy(resp + pos, answer_ip, 4);
         pos += 4;
+    } else if (want_answer) {
+        /* Couldn't fit the RR even after the above: don't lie in the header we
+         * already wrote (ANCOUNT=1 with no actual answer record). */
+        resp[7] = 0;
     }
     return pos;
 }
 
-/* Extract hostname from DNS query */
+/* Extract hostname from DNS query. Every memcpy is bounded against the real space
+ * left in `out`, not just checked once at the top of the loop: a label near the
+ * DNS maximum of 63 bytes, written when little room is left, used to overrun the
+ * (stack) buffer the caller passes in by up to dozens of bytes per call. */
 static void dns_log_hostname(const uint8_t *query, size_t qlen, char *out, size_t out_len) {
     size_t off = 12, hpos = 0;
     out[0] = 0;
@@ -75,9 +95,12 @@ static void dns_log_hostname(const uint8_t *query, size_t qlen, char *out, size_
         if (len == 0) break;
         if (off + len > qlen) break;
         if (hpos > 0 && hpos < out_len - 1) out[hpos++] = '.';
-        memcpy(out + hpos, query + off, len);
-        hpos += len;
+        size_t avail = (out_len - 1) - hpos;
+        size_t take = (len < avail) ? len : avail;
+        memcpy(out + hpos, query + off, take);
+        hpos += take;
         off += len;
+        if (take < len) break; /* out is full: stop instead of silently truncating mid-label forever */
     }
     out[hpos] = 0;
 }
@@ -163,13 +186,13 @@ static void net_services_task(void *arg) {
                     char hostname[128];
                     dns_log_hostname(buf, n, hostname, sizeof(hostname));
                     if (qtype == QTYPE_A) {
-                        rlen = dns_build_response(buf, n, 0, SOFTAP_IP, resp);
+                        rlen = dns_build_response(buf, n, 0, SOFTAP_IP, resp, sizeof(resp));
                         ESP_LOGI(TAG, "DNS A %s -> 192.168.4.1", hostname);
                     } else if (qtype == QTYPE_AAAA) {
-                        rlen = dns_build_response(buf, n, 0, NULL, resp);
+                        rlen = dns_build_response(buf, n, 0, NULL, resp, sizeof(resp));
                         ESP_LOGI(TAG, "DNS AAAA %s -> empty (no IPv6)", hostname);
                     } else {
-                        rlen = dns_build_response(buf, n, 1, NULL, resp);
+                        rlen = dns_build_response(buf, n, 1, NULL, resp, sizeof(resp));
                         ESP_LOGI(TAG, "DNS %s type %d -> NXDOMAIN", hostname, qtype);
                     }
                     sendto(dns_sock, resp, rlen, 0, (struct sockaddr *)&src, sizeof(src));
