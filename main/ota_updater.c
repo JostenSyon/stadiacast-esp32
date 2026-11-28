@@ -324,6 +324,12 @@ void ota_updater_check_and_run(void) {
     while (1) {
         err = esp_https_ota_perform(ota_handle);
         if (err != ESP_ERR_HTTPS_OTA_IN_PROGRESS) break;
+        /* esp_https_ota_perform() normally blocks for a while in its own socket read,
+         * which already yields the CPU - but on an unusually fast/local link it could
+         * keep returning IN_PROGRESS with full reads back-to-back without ever
+         * blocking long enough for the idle task to run, tripping the task watchdog
+         * on this core. One tick is free insurance against that. */
+        vTaskDelay(1);
     }
 
     if (err == ESP_OK && esp_https_ota_is_complete_data_received(ota_handle)) {

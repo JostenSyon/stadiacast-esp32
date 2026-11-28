@@ -1,10 +1,12 @@
 /* Debug-only home-network uplink, see wifi_uplink.h. */
 #include "wifi_uplink.h"
 
+#include <inttypes.h>
 #include <string.h>
 #include "esp_event.h"
 #include "esp_log.h"
 #include "esp_netif.h"
+#include "esp_timer.h"
 #include "mdns.h"
 #include "nvs.h"
 
@@ -21,6 +23,18 @@ static char s_ip[16]   = {0};
 static bool s_mdns_up  = false;
 static bool s_enabled  = true;
 
+/* Reconnect backoff: the previous version called esp_wifi_connect() straight from the
+ * WIFI_EVENT_STA_DISCONNECTED handler, every time, with no delay. While the home router
+ * is away that meant one scan-and-connect attempt per disconnect in a tight loop, each
+ * one taking the Wi-Fi radio away from the SoftAP/controller link for its duration -
+ * exactly the "stalls the AP while the router is away" risk called out in README-FORK.
+ * Backoff schedule (seconds): 2, 5, 10, 20, 30, 30, 30... capped at 30s. Resets to the
+ * first step as soon as IP_EVENT_STA_GOT_IP fires again. */
+static const uint32_t UPLINK_BACKOFF_S[] = {2, 5, 10, 20, 30};
+#define UPLINK_BACKOFF_MAX_S 30u
+static esp_timer_handle_t s_retry_timer = NULL;
+static int s_retry_count = 0;
+
 static void start_mdns_once(void) {
     if (s_mdns_up) return;
     if (mdns_init() != ESP_OK) {
@@ -34,17 +48,38 @@ static void start_mdns_once(void) {
     ESP_LOGI(TAG, "mDNS up: http://stadiacast.local");
 }
 
+static void retry_timer_cb(void *arg) {
+    (void)arg;
+    esp_wifi_connect();
+}
+
 static void uplink_event_handler(void *arg, esp_event_base_t base, int32_t id, void *data) {
     (void)arg;
     if (base == WIFI_EVENT && id == WIFI_EVENT_STA_DISCONNECTED) {
         s_connected = false;
         s_ip[0] = '\0';
-        ESP_LOGW(TAG, "home Wi-Fi link down, retrying...");
-        esp_wifi_connect(); /* home router presence/signal can be flaky; keep retrying */
+        int idx = s_retry_count;
+        if (idx >= (int)(sizeof(UPLINK_BACKOFF_S) / sizeof(UPLINK_BACKOFF_S[0]))) {
+            idx = (int)(sizeof(UPLINK_BACKOFF_S) / sizeof(UPLINK_BACKOFF_S[0])) - 1;
+        }
+        uint32_t delay_s = UPLINK_BACKOFF_S[idx];
+        if (s_retry_count < 1000) s_retry_count++; /* saturate, never wrap */
+        ESP_LOGW(TAG, "home Wi-Fi link down, retrying in %" PRIu32 "s...", delay_s);
+        /* Scheduled on a timer, never called straight from this handler: this handler
+         * runs on the shared system event loop task, and esp_wifi_connect() here would
+         * block it (and every other event handler in the system) for the scan+connect
+         * attempt, with zero delay, every single disconnect. */
+        if (s_retry_timer) {
+            esp_timer_stop(s_retry_timer); /* no-op if not already running */
+            esp_timer_start_once(s_retry_timer, (uint64_t)delay_s * 1000000ULL);
+        } else {
+            esp_wifi_connect(); /* backoff timer unavailable: fall back to the old behavior */
+        }
     } else if (base == IP_EVENT && id == IP_EVENT_STA_GOT_IP) {
         ip_event_got_ip_t *e = data;
         esp_ip4addr_ntoa(&e->ip_info.ip, s_ip, sizeof(s_ip));
         s_connected = true;
+        s_retry_count = 0; /* back to the fast end of the schedule after a real connection */
         ESP_LOGI(TAG, "home Wi-Fi up, IP=%s", s_ip);
         start_mdns_once();
     }
@@ -80,6 +115,16 @@ bool wifi_uplink_load(wifi_config_t *sta_cfg) {
 }
 
 void wifi_uplink_start(void) {
+    const esp_timer_create_args_t timer_args = {
+        .callback = &retry_timer_cb,
+        .name = "uplink_retry",
+    };
+    esp_err_t e = esp_timer_create(&timer_args, &s_retry_timer);
+    if (e != ESP_OK) {
+        ESP_LOGW(TAG, "retry backoff timer create failed (%s): falling back to immediate retry",
+                 esp_err_to_name(e));
+        s_retry_timer = NULL; /* retry_timer_cb's caller checks for NULL before use */
+    }
     ESP_ERROR_CHECK(esp_event_handler_instance_register(WIFI_EVENT, WIFI_EVENT_STA_DISCONNECTED,
                                                           &uplink_event_handler, NULL, NULL));
     ESP_ERROR_CHECK(esp_event_handler_instance_register(IP_EVENT, IP_EVENT_STA_GOT_IP,

@@ -52,6 +52,15 @@ void stadia_signaling_init(stadia_session_t *sess) {
     sess->next_msg_id = 1;
     sess->lock = old_lock ? old_lock : xSemaphoreCreateMutex();
     sess->gmsg_sem = old_sem ? old_sem : xSemaphoreCreateCounting(GMMSG_QUEUE_DEPTH + 1, 0);
+    if (!sess->lock || !sess->gmsg_sem) {
+        /* Heap exhaustion at boot: every caller of resolve_slot/queue_gmsg/gmsg_wait
+         * assumes these exist and passes them straight to xSemaphoreTake/Give, which
+         * would crash on NULL. There's no good recovery from OOM this early, so make
+         * the failure loud and immediate instead of a confusing crash somewhere else
+         * later, possibly on a different slot/task. */
+        ESP_LOGE(TAG, "slot %d: failed to create session lock/semaphore (out of memory?)", sess->slot);
+        abort();
+    }
     stadia_signaling_generate_ids(sess);
 }
 
@@ -152,6 +161,12 @@ bool stadia_signaling_queue_gmsg(stadia_session_t *sess, const uint8_t *payload,
     if (sess->gmsg_count >= GMMSG_QUEUE_DEPTH) {
         sess->gmsg_head = (sess->gmsg_head + 1) % GMMSG_QUEUE_DEPTH;
         sess->gmsg_count--;
+        /* We just dropped an item without a matching "take" ever happening for it,
+         * but gmsg_sem was given when it was queued. Compensate here (non-blocking:
+         * gmsg_wait never holds sess->lock while taking gmsg_sem, so this can't
+         * deadlock with it) or the semaphore's count drifts above the real queue
+         * depth and a future waiter gets woken for an item that isn't there. */
+        xSemaphoreTake(sess->gmsg_sem, 0);
     }
     uint8_t *dst = sess->gmsg_queue[sess->gmsg_tail];
     size_t capped = len > GMMSG_MAX ? GMMSG_MAX : len;
@@ -178,7 +193,7 @@ bool stadia_signaling_gmsg_wait(stadia_session_t *sess, uint32_t timeout_ms,
             uint32_t id = sess->gmsg_ids[sess->gmsg_head];
             size_t n = len < out_len ? len : out_len;
             memcpy(out, src, n);
-            *out_len_ret = n;
+            if (out_len_ret) *out_len_ret = n;
             if (out_id) *out_id = id;
             sess->gmsg_head = (sess->gmsg_head + 1) % GMMSG_QUEUE_DEPTH;
             sess->gmsg_count--;
