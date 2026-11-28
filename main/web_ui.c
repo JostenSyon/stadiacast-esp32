@@ -9,6 +9,7 @@
 #include "usb_gamepad.h"
 #include "usb_modes_extra.h"
 #include "wifi_ap.h"
+#include "wifi_uplink.h"
 
 #include <stdbool.h>
 #include <stdint.h>
@@ -54,6 +55,10 @@ static void schedule_reboot(bool to_bootloader) {
                 to_bootloader ? (void *)1 : NULL, 5, NULL);
 }
 
+#if !CONFIG_WEBUI_GZIP_STATIC
+/* Unused (and would fail -Werror=unused-const-variable) when the gzip variant is
+ * built: webui_gzip_gen.py reads this same literal at build time to produce the
+ * compressed g_webui_gz blob below, then this copy is compiled out. */
 static const char k_index_html[] =
 "<!doctype html><html lang=en><head><meta charset=utf-8>"
 "<meta name=viewport content='width=device-width,initial-scale=1'>"
@@ -187,9 +192,14 @@ static const char k_index_html[] =
 "<div class=row><label>Home Wi-Fi SSID</label><input id=staSsid type=text maxlength=32 placeholder='Your router SSID'></div>"
 "<div class=row><label>Home Wi-Fi Pass</label><input id=staPass type=password maxlength=63 placeholder='Leave blank to keep saved'></div>"
 "<div class=row><label>Custom OTA URL</label><input id=otaUrl type=text maxlength=190 placeholder='Blank = GitHub latest release'></div>"
+"<div class=row><label><input id=upEnable type=checkbox> Also stay connected for debug (reboots, APSTA)</label></div>"
 "<div class=row><button class=sec onclick='saveSta()'>Save Wi-Fi</button>"
 "<button onclick='runStaOta()'>Update Now over Home Wi-Fi</button></div>"
-"<small>Hotkey: hold <b>Assistant + Capture + B</b> (2 s) to auto-update anytime. Only connects during update; zero gaming impact.</small>"
+"<small>Auto-update hotkey: <span id=hkOta></span>. Only connects during update; zero gaming impact.</small>"
+"<small>Debug checkbox: keeps this Wi-Fi joined permanently (APSTA) so the dongle stays reachable at "
+"<code>stadiacast.local</code> from your home network without leaving the controller's SoftAP. "
+"Minor Wi-Fi radio sharing with the controller link; leave unchecked for normal play. "
+"Hotkey to switch it on/off (reboots the dongle): <span id=hkUp></span>.</small>"
 "<div id=staMsg class=msg></div></div>"
 
 "<div class=card><h2>SoftAP Wi-Fi Credentials</h2>"
@@ -203,7 +213,11 @@ static const char k_index_html[] =
 "<button class=sec onclick='reboot(false)'>Reboot Dongle</button>"
 "<button class=bad onclick='reboot(true)'>Enter USB Bootloader</button>"
 "<a href='/api/usb-log' target=_blank style='color:var(--mut);font-size:.82rem;margin-left:auto'>USB Handshake Log (JSON)</a>"
-"</div><small>USB Bootloader enters ESP32-S3 ROM flash mode without touching the B button (or hold <b>Assistant + Capture + Y</b> for 2 s). <span id=mem></span></small></div>"
+"</div><small>USB Bootloader enters ESP32-S3 ROM flash mode without touching the B button (hotkey: <span id=hkBl></span>). <span id=mem></span></small>"
+"<div class=row style='margin-top:.5rem'>"
+"<label><input type=checkbox id=chkLog onchange='postSet({log_enabled:this.checked},\"logMsg\")'> Enable USB Handshake Log (saves CPU/RAM when off)</label>"
+"<button class=sec onclick='clearLog()' style='margin-left:auto'>Clear Log</button></div>"
+"<div id=logMsg class=msg></div></div>"
 
 "<script>"
 "let curMute=false,initDone=false;"
@@ -239,7 +253,9 @@ static const char k_index_html[] =
 "else{lp.value='custom';document.getElementById('ledCust').style.display='flex';}"
 "document.getElementById('selLedType').value=d.led_type??0;document.getElementById('inLedPin').value=d.led_gpio??21;"
 "document.getElementById('selBle').value=d.ble_auto?'1':'0';"
-"document.getElementById('staSsid').value=d.sta_ssid||'';document.getElementById('otaUrl').value=d.ota_url||'';}"
+"document.getElementById('staSsid').value=d.sta_ssid||'';document.getElementById('otaUrl').value=d.ota_url||'';"
+"document.getElementById('upEnable').checked=!!d.uplink_configured;"
+"document.getElementById('chkLog').checked=!!d.log_enabled;}"
 "}catch(e){}}"
 "async function postSet(obj,mid='setMsg'){try{const r=await fetch('/api/settings',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(obj)});"
 "const d=await r.json();msg(mid,d.msg||(d.ok?'Saved':'Failed'),!d.ok);poll();}catch(e){msg(mid,'Request failed',true);}}"
@@ -250,9 +266,12 @@ static const char k_index_html[] =
 "document.getElementById('ledCust').style.display='none';const [t,g]=v.split(':').map(Number);"
 "document.getElementById('selLedType').value=t;document.getElementById('inLedPin').value=g;postSet({led_type:t,led_gpio:g});}"
 "function saveCustomLed(){postSet({led_type:+document.getElementById('selLedType').value,led_gpio:parseInt(document.getElementById('inLedPin').value,10)});}"
-"function saveSta(){postSet({sta_ssid:document.getElementById('staSsid').value.trim(),sta_pass:document.getElementById('staPass').value,ota_url:document.getElementById('otaUrl').value.trim()},'staMsg');}"
+"function saveSta(){const ssid=document.getElementById('staSsid').value.trim();const pass=document.getElementById('staPass').value;"
+"const up=document.getElementById('upEnable').checked;"
+"postSet({sta_ssid:ssid,sta_pass:pass,ota_url:document.getElementById('otaUrl').value.trim(),up_ssid:up?ssid:'',up_pass:up?pass:''},'staMsg');}"
 "function saveAp(){postSet({ap_ssid:document.getElementById('apSsid').value.trim(),ap_pass:document.getElementById('apPass').value},'apMsg');}"
 "function resetAp(){if(confirm('Reset SoftAP back to STADIA_ESP32 / stadiacast and reboot?'))postSet({ap_reset:true},'apMsg');}"
+"function clearLog(){postSet({usb_log_clear:true},'logMsg');}"
 "async function runStaOta(){if(!confirm('Reboot into Home Wi-Fi Auto-OTA mode now?'))return;"
 "try{const r=await fetch('/api/ota-sta',{method:'POST'});const d=await r.json();msg('staMsg',d.msg||'Starting...',!d.ok);}catch(e){msg('staMsg','Error',true);}}"
 "async function scanBle(){try{const r=await fetch('/api/ble-prov',{method:'POST'});const d=await r.json();msg('bleMsg',d.msg||'Scanning...',!d.ok);poll();}catch(e){msg('bleMsg','Error',true);}}"
@@ -288,12 +307,14 @@ static const char k_index_html[] =
 "BTNS.forEach(([bit])=>{const el=document.getElementById('b_'+bit);if(el)el.className='bchip'+((d.b&(1<<bit))?' on':'');});"
 "}catch(e){}vizBusy=false;}"
 "const MODES=['Stadia HID','XInput','DualShock 4','Switch Pro','PS3 (DS3)'];"
-"const ACTS=MODES.concat(['Auto-OTA update','USB Bootloader']);"
+"const ACTS=MODES.concat(['Auto-OTA update','USB Bootloader','Home Wi-Fi uplink on/off']);"
 "const BN=['Up','Down','Left','Right','Menu','Options','L3','R3','L1','R1','Assistant','Capture','A','B','X','Y','Stadia'];"
 "let hk=[],hkRec=-1,hkPeak=0,hkT=null;"
 "function pc(x){let c=0;while(x){c+=x&1;x>>>=1;}return c;}"
 "function hkTxt(m){if(!m)return 'Disabled';const t=[];for(let i=0;i<17;i++)if(m&(1<<i))t.push(BN[i]);return t.join(' + ');}"
-"function drawHk(){const el=document.getElementById('hkList');if(!el)return;"
+"function hkLbl(i){if(!hk.length)return '...';const m=hk[i];return m?'hold <b>'+hkTxt(m)+'</b> (2 s)':'<b style=color:#e5484d>Hotkey disabled</b>';}"
+"function updHkLbl(){[['hkOta',5],['hkUp',7],['hkBl',6]].forEach(([id,i])=>{const e=document.getElementById(id);if(e)e.innerHTML=hkLbl(i);});}"
+"function drawHk(){updHkLbl();const el=document.getElementById('hkList');if(!el)return;"
 "el.innerHTML=ACTS.map((n,i)=>'<div class=row><span style=flex:1>'+n+'</span><span style=font-family:monospace;font-size:.85rem>'+"
 "(hkRec===i?'Press the combo...':hkTxt(hk[i]))+'</span><button class=sec onclick=recHk('+i+')>'+(hkRec===i?'Cancel':'Record')+'</button><button class=sec onclick=clearHk('+i+')>Clear</button></div>').join('');}"
 "function stopRec(){clearInterval(hkT);hkT=null;hkRec=-1;hkPeak=0;drawHk();fetch('/api/settings',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({hotkey_rec:false})}).catch(()=>{});}"
@@ -309,6 +330,7 @@ static const char k_index_html[] =
 "async function testRumble(){const sl=document.getElementById('vizSlot').value||0;try{await fetch('/api/rumble?slot='+sl,{method:'POST'});}catch(e){}}"
 "poll();setInterval(poll,3000);"
 "</script></body></html>";
+#endif /* !CONFIG_WEBUI_GZIP_STATIC */
 
 static esp_err_t send_json(httpd_req_t *req, const char *status, const char *json) {
     httpd_resp_set_status(req, status);
@@ -317,10 +339,21 @@ static esp_err_t send_json(httpd_req_t *req, const char *status, const char *jso
     return httpd_resp_send(req, json, HTTPD_RESP_USE_STRLEN);
 }
 
+#if CONFIG_WEBUI_GZIP_STATIC
+/* Generated at build time from k_index_html itself - see webui_gzip_gen.py. */
+extern const unsigned char g_webui_gz[];
+extern const size_t        g_webui_gz_len;
+#endif
+
 static esp_err_t get_root(httpd_req_t *req) {
     httpd_resp_set_type(req, "text/html; charset=utf-8");
     httpd_resp_set_hdr(req, "Cache-Control", "no-store");
+#if CONFIG_WEBUI_GZIP_STATIC
+    httpd_resp_set_hdr(req, "Content-Encoding", "gzip");
+    return httpd_resp_send(req, (const char *)g_webui_gz, (ssize_t)g_webui_gz_len);
+#else
     return httpd_resp_send(req, k_index_html, HTTPD_RESP_USE_STRLEN);
+#endif
 }
 
 static esp_err_t get_api_status(httpd_req_t *req) {
@@ -366,6 +399,16 @@ static esp_err_t get_api_status(httpd_req_t *req) {
     cJSON_AddNumberToObject(root, "max_players", (int)max_p);
     cJSON_AddNumberToObject(root, "connected_count", stadia_transport_get_connected_count());
     cJSON_AddBoolToObject(root, "game_hs", stadia_transport_is_slot_game_ready(0));
+    {
+        bool up_cfg = false, up_conn = false;
+        char up_ssid[33] = {0}, up_ip[16] = {0};
+        wifi_uplink_get_status(&up_cfg, &up_conn, up_ssid, sizeof(up_ssid), up_ip, sizeof(up_ip));
+        cJSON_AddBoolToObject(root, "uplink_configured", up_cfg);
+        cJSON_AddBoolToObject(root, "uplink_enabled", wifi_uplink_is_enabled());
+        cJSON_AddBoolToObject(root, "uplink_connected", up_conn);
+        cJSON_AddStringToObject(root, "uplink_ssid", up_ssid);
+        cJSON_AddStringToObject(root, "uplink_ip", up_ip);
+    }
 
     cJSON *parr = cJSON_CreateArray();
     if (parr) {
@@ -390,6 +433,7 @@ static esp_err_t get_api_status(httpd_req_t *req) {
     cJSON_AddStringToObject(root, "sta_ssid", sta_ssid);
     cJSON_AddStringToObject(root, "ota_url", ota_url);
     cJSON_AddStringToObject(root, "ota_msg", ota_msg);
+    cJSON_AddBoolToObject(root, "log_enabled", usb_modes_extra_get_log_enabled());
     status_led_type_t led_t = STATUS_LED_TYPE_GPIO_ACTIVE_LOW;
     int8_t led_g = 21;
     status_led_get_config(&led_t, &led_g);
@@ -471,6 +515,14 @@ static esp_err_t post_api_settings(httpd_req_t *req) {
         usb_gamepad_hotkey_rec(cJSON_IsTrue(it));
         msg = cJSON_IsTrue(it) ? "Recording" : "Recording stopped";
     }
+    if ((it = cJSON_GetObjectItem(j, "log_enabled")) && cJSON_IsBool(it)) {
+        usb_modes_extra_set_log_enabled(cJSON_IsTrue(it));
+        msg = cJSON_IsTrue(it) ? "USB log enabled" : "USB log disabled";
+    }
+    if ((it = cJSON_GetObjectItem(j, "usb_log_clear")) && cJSON_IsTrue(it)) {
+        usb_modes_extra_clear_usb_log();
+        msg = "USB log cleared";
+    }
     if ((it = cJSON_GetObjectItem(j, "hotkeys_reset")) && cJSON_IsTrue(it)) {
         usb_gamepad_reset_hotkeys();
         msg = "Hotkeys reset to defaults";
@@ -544,6 +596,19 @@ static esp_err_t post_api_settings(httpd_req_t *req) {
             return send_json(req, "400 Bad Request", "{\"ok\":false,\"msg\":\"Invalid Home Wi-Fi or URL\"}");
         }
         msg = "Home Wi-Fi / OTA config saved";
+    }
+    if (cJSON_GetObjectItem(j, "up_ssid")) {
+        cJSON *us = cJSON_GetObjectItem(j, "up_ssid");
+        cJSON *up = cJSON_GetObjectItem(j, "up_pass");
+        if (!wifi_uplink_save_credentials(
+                (us && cJSON_IsString(us)) ? us->valuestring : "",
+                (up && cJSON_IsString(up)) ? up->valuestring : "")) {
+            cJSON_Delete(j);
+            return send_json(req, "400 Bad Request",
+                             "{\"ok\":false,\"msg\":\"Uplink SSID 0-32 chars, pass empty or 8-63 chars\"}");
+        }
+        need_reboot = true;
+        msg = "Debug Wi-Fi uplink saved, rebooting...";
     }
 
     cJSON_Delete(j);
@@ -741,9 +806,10 @@ static esp_err_t post_api_reboot(httpd_req_t *req) {
 }
 
 static esp_err_t get_api_usb_log(httpd_req_t *req) {
-    char *buf = malloc(3200);
+    const size_t cap = 18432; /* (48 IO + 128 handshake) entries * ~80B/entry + headroom */
+    char *buf = malloc(cap);
     if (!buf) return send_json(req, "500 Internal Server Error", "{\"ok\":false}");
-    usb_modes_extra_format_usb_log(buf, 3200);
+    usb_modes_extra_format_usb_log(buf, cap);
     esp_err_t rc = send_json(req, "200 OK", buf);
     free(buf);
     return rc;

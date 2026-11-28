@@ -1,10 +1,32 @@
+set(STADIACAST_SRCS
+    "main.c" "wifi_ap.c" "wifi_uplink.c" "net_services.c" "https_boot.c" "web_ui.c" "ota_updater.c"
+    "ble_provision.c" "status_led.c" "stadia_signaling.c" "stadia_transport.c" "usb_gamepad.c"
+    "usb_modes_extra.c" "usb_audio.c" "stadia_srtp.c" "stadia_opus.c"
+)
+if(CONFIG_WEBUI_GZIP_STATIC)
+    list(APPEND STADIACAST_SRCS "${CMAKE_CURRENT_BINARY_DIR}/webui_gzip_blob.c")
+endif()
+
 idf_component_register(
-    SRCS "main.c" "wifi_ap.c" "net_services.c" "https_boot.c" "web_ui.c" "ota_updater.c" "ble_provision.c" "status_led.c" "stadia_signaling.c" "stadia_transport.c" "usb_gamepad.c" "usb_modes_extra.c" "usb_audio.c" "stadia_srtp.c" "stadia_opus.c"
+    SRCS ${STADIACAST_SRCS}
     INCLUDE_DIRS "."
     REQUIRES nanopb stadia_proto
-    PRIV_REQUIRES driver esp_https_server esp_http_server esp-tls esp_netif lwip esp_wifi esp_event esp_netif_stack esp_timer nvs_flash heap log esp_psram app_update json esp_https_ota esp_http_client mbedtls bt usb
+    PRIV_REQUIRES driver esp_https_server esp_http_server esp-tls esp_netif lwip esp_wifi esp_event esp_netif_stack esp_timer nvs_flash heap log esp_psram app_update json esp_https_ota esp_http_client mbedtls bt usb mdns
     EMBED_TXTFILES "certs/fullchain.pem" "certs/privkey.pem"
 )
+
+if(CONFIG_WEBUI_GZIP_STATIC)
+    # Generated straight from the k_index_html literal already in web_ui.c - see
+    # webui_gzip_gen.py. Nothing is hand-duplicated; editing the page in web_ui.c
+    # and rebuilding regenerates this file automatically (DEPENDS below).
+    add_custom_command(
+        OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/webui_gzip_blob.c"
+        COMMAND python3 "${CMAKE_CURRENT_SOURCE_DIR}/webui_gzip_gen.py"
+                "${CMAKE_CURRENT_SOURCE_DIR}/web_ui.c" "${CMAKE_CURRENT_BINARY_DIR}/webui_gzip_blob.c"
+        DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/web_ui.c" "${CMAKE_CURRENT_SOURCE_DIR}/webui_gzip_gen.py"
+        VERBATIM
+    )
+endif()
 
 if(TARGET espressif__tinyusb)
     set(_tusb_target espressif__tinyusb)

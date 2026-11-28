@@ -1,6 +1,7 @@
 /* Phase 1: Wi-Fi SoftAP (STADIA_ESP32 or custom NVS SSID) for the Stadia controller. */
 #include "wifi_ap.h"
 #include "ble_provision.h"
+#include "wifi_uplink.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -158,6 +159,14 @@ void wifi_ap_init(void) {
     ESP_ERROR_CHECK(esp_event_loop_create_default());
     s_ap_netif = esp_netif_create_default_wifi_ap();
 
+    /* Debug-only home Wi-Fi uplink (wifi_uplink.c): if configured, adds a STA netif and
+     * switches to APSTA below. The controller-facing SoftAP itself is unchanged. */
+    wifi_config_t uplink_sta_config;
+    bool uplink_configured = wifi_uplink_load(&uplink_sta_config);
+    if (uplink_configured) {
+        esp_netif_create_default_wifi_sta();
+    }
+
     wifi_init_config_t cfg = WIFI_INIT_CONFIG_DEFAULT();
     ESP_ERROR_CHECK(esp_wifi_init(&cfg));
 
@@ -181,14 +190,25 @@ void wifi_ap_init(void) {
     memcpy(ap_config.ap.password, s_ap_pass, plen);
     ap_config.ap.password[plen] = '\0';
 
-    ESP_ERROR_CHECK(esp_wifi_set_mode(WIFI_MODE_AP));
+    /* APSTA note: once the uplink STA associates, ESP-IDF moves this SoftAP onto the
+     * uplink's channel (single-radio constraint) regardless of the channel=1 set above -
+     * harmless, but can cause a brief reassociation blip for an already-joined
+     * controller the first time. Debug builds only; leave uplink unconfigured for a
+     * normal play session. */
+    ESP_ERROR_CHECK(esp_wifi_set_mode(uplink_configured ? WIFI_MODE_APSTA : WIFI_MODE_AP));
     ESP_ERROR_CHECK(esp_wifi_set_bandwidth(WIFI_IF_AP, WIFI_BW_HT20));
     ESP_ERROR_CHECK(esp_wifi_set_config(WIFI_IF_AP, &ap_config));
+    if (uplink_configured) {
+        ESP_ERROR_CHECK(esp_wifi_set_config(WIFI_IF_STA, &uplink_sta_config));
+    }
     ESP_ERROR_CHECK(esp_wifi_start());
     ESP_ERROR_CHECK(esp_wifi_set_max_tx_power(s_ap_tx_qdbm));
     ESP_ERROR_CHECK(esp_wifi_set_ps(WIFI_PS_NONE));
     ESP_LOGI(TAG, "SoftAP up: SSID=%s, IP=192.168.4.1, HT20, +%d.%02ddBm, WPA2-PSK, no PMF",
              s_ap_ssid, s_ap_tx_qdbm / 4, (s_ap_tx_qdbm % 4) * 25);
+    if (uplink_configured) {
+        wifi_uplink_start();
+    }
 }
 
 int wifi_ap_get_peer_rssi(uint32_t peer_ip4, uint32_t exclude_ip4) {

@@ -873,6 +873,7 @@ static const uint32_t k_hk_default[USB_HOTKEY_COUNT] = {
     [USB_GAMEPAD_MODE_PS3]        = (1u << 4) | (1u << 5) | (1u << 6),
     [USB_HOTKEY_OTA]              = (1u << 4) | (1u << 5) | (1u << 13), /* + B */
     [USB_HOTKEY_BOOTLOADER]       = (1u << 4) | (1u << 5) | (1u << 15), /* + Y */
+    [USB_HOTKEY_UPLINK]           = (1u << 4) | (1u << 5) | (1u << 7),  /* + R3 */
 };
 static uint32_t s_hotkeys[USB_HOTKEY_COUNT];
 static bool     s_hotkeys_loaded = false;
@@ -899,7 +900,7 @@ void usb_gamepad_get_hotkeys(uint32_t out[USB_HOTKEY_COUNT]) {
 }
 
 static const char *const k_hk_names[USB_HOTKEY_COUNT] = {
-    "Stadia HID", "XInput", "DualShock 4", "Switch Pro", "PS3 (DS3)", "Auto-OTA update", "USB Bootloader"
+    "Stadia HID", "XInput", "DualShock 4", "Switch Pro", "PS3 (DS3)", "Auto-OTA update", "USB Bootloader", "Home Wi-Fi uplink on/off"
 };
 
 static bool hk_conflicts(uint32_t a, uint32_t b) {

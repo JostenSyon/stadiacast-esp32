@@ -1,0 +1,15 @@
+menu "StadiaCast Web UI"
+
+    config WEBUI_GZIP_STATIC
+        bool "Serve the Web UI pre-gzipped (Content-Encoding: gzip)"
+        default n
+        help
+            Debug/experimental, for comparing against the default build. Compresses
+            the static Web UI page at build time (from the same k_index_html source
+            in web_ui.c - nothing is duplicated) and serves it with
+            Content-Encoding: gzip instead of plain text. The browser decompresses
+            it; the ESP32 never runs gzip at runtime, so there is no per-request CPU
+            cost, only a smaller response and a smaller page section of the flash
+            image. Build once with this off and once with it on to compare.
+
+endmenu

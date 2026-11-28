@@ -20,3 +20,8 @@ dependencies.lock
 
 # Host test binary (built by tools/test_protos.sh)
 tests/test_protos
+
+# Local build dirs / generated configs (variants)
+build_quad_gzip/
+sdkconfig.gzip
+.cache/

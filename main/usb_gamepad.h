@@ -31,9 +31,10 @@ bool               usb_gamepad_save_mode(usb_gamepad_mode_t mode);
  * (bit numbers as in the Stadia input report: 0-3 D-pad, 4 Menu, 5 Options, 6 L3, 7 R3,
  * 8 L1, 9 R1, 10 Assistant, 11 Capture, 12 A, 13 B, 14 X, 15 Y, 16 Stadia).
  * The combo must be held exactly (no other button) for 2 s. Persisted in NVS. */
-#define USB_HOTKEY_COUNT        7   /* 5 USB modes + Auto-OTA + USB bootloader */
+#define USB_HOTKEY_COUNT        8   /* 5 USB modes + Auto-OTA + USB bootloader + Home Wi-Fi uplink */
 #define USB_HOTKEY_OTA          5
 #define USB_HOTKEY_BOOTLOADER   6
+#define USB_HOTKEY_UPLINK       7
 void usb_gamepad_get_hotkeys(uint32_t out[USB_HOTKEY_COUNT]);
 bool usb_gamepad_hotkey_check(int idx, uint32_t mask, const char **why, int *conflict);
 bool usb_gamepad_set_hotkey(int idx, uint32_t mask, bool force, const char **why, int *conflict);

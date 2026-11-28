@@ -6,6 +6,7 @@
 #include "ota_updater.h"
 #include "usb_gamepad.h"
 #include "usb_audio.h"
+#include "wifi_uplink.h"
 
 #include <errno.h>
 #include <math.h>
@@ -1805,6 +1806,24 @@ static void stadia_transport_task(void *arg) {
                                 vTaskDelay(pdMS_TO_TICKS(100));
                                 if (P->game.handshake_done) send_game_rumble(P, 0, 0);
                                 vTaskDelay(pdMS_TO_TICKS(100));
+                            }
+                            ota_updater_reboot_clean(false);
+                        }
+                    } else if ((matched & 0xFFu) == USB_HOTKEY_UPLINK) {
+                        bool now_on = false;
+                        if (!wifi_uplink_toggle_enabled(&now_on)) {
+                            ESP_LOGW(TAG, "Uplink combo ignored: no Home Wi-Fi saved yet (set it in the Web UI first)");
+                            haptic_start(P, 1, 0x3500);
+                            P->combo_start_us = now + 60000000; /* no retrigger while held; release resets */
+                        } else {
+                            ESP_LOGI(TAG, "Uplink combo -> Home Wi-Fi uplink %s, rebooting", now_on ? "ON" : "OFF");
+                            /* 1 long pulse = off (plain AP, gaming), 2 short = on (debug via LAN) */
+                            int pulses = now_on ? 2 : 1;
+                            for (int p = 0; p < pulses; p++) {
+                                if (P->game.handshake_done) send_game_rumble(P, 0xB000, 0xB000);
+                                vTaskDelay(pdMS_TO_TICKS(now_on ? 120 : 400));
+                                if (P->game.handshake_done) send_game_rumble(P, 0, 0);
+                                vTaskDelay(pdMS_TO_TICKS(150));
                             }
                             ota_updater_reboot_clean(false);
                         }
