@@ -58,14 +58,26 @@ static void schedule_reboot(bool to_bootloader) {
 #if !CONFIG_WEBUI_GZIP_STATIC
 /* Unused (and would fail -Werror=unused-const-variable) when the gzip variant is
  * built: webui_gzip_gen.py reads this same literal at build time to produce the
- * compressed g_webui_gz blob below, then this copy is compiled out. */
+ * compressed g_webui_gz blob below, then this copy is compiled out.
+ *
+ * --acc/--acc2 below are a Stadia-inspired accent pair (orange/magenta), from
+ * community-sourced approximations - Stadia itself is discontinued and never
+ * published exact brand hex values.
+ *
+ * IMPORTANT: webui_gzip_gen.py extracts this literal with a regex that requires
+ * an unbroken run of "string" "literal" "pieces" from here to the terminating
+ * `;` - no comments in between. Put any comment about the page content here,
+ * above the array, never inside it. */
 static const char k_index_html[] =
 "<!doctype html><html lang=en><head><meta charset=utf-8>"
 "<meta name=viewport content='width=device-width,initial-scale=1'>"
 "<title>Stadia Wireless Adapter</title><style>"
-":root{--bg:#0f1117;--card:#191d27;--bd:#2a3040;--fg:#e8ecf5;--mut:#8e98ad;--acc:#ff6b35;--ok:#34d399;--warn:#f59e0b;--bad:#ef4444}"
+":root{--bg:#0f1117;--card:#191d27;--bd:#2a3040;--fg:#e8ecf5;--mut:#8e98ad;--acc:#fc4a1f;--acc2:#b01054;--ok:#34d399;--warn:#f59e0b;--bad:#ef4444}"
 "*{box-sizing:border-box}body{margin:0;padding:16px;font-family:system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--fg);max-width:720px;margin-inline:auto}"
-"h1{font-size:1.35rem;margin:0 0 4px}h2{font-size:1rem;margin:0 0 12px;color:#cfd6e6}"
+"h1{font-size:1.35rem;margin:0 0 4px}"
+".title-grad{background:linear-gradient(90deg,var(--acc),var(--acc2));"
+"-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;color:transparent}"
+"h2{font-size:1rem;margin:0 0 12px;color:#cfd6e6}"
 ".sub{color:var(--mut);font-size:.85rem;margin-bottom:16px}"
 ".card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:14px;margin-bottom:12px}"
 ".grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:10px}"
@@ -75,7 +87,7 @@ static const char k_index_html[] =
 ".row:last-child{margin-bottom:0}"
 "label{font-size:.85rem;color:var(--mut);min-width:120px}"
 "select,input[type=text],input[type=password]{flex:1;min-width:160px;background:#10131b;color:var(--fg);border:1px solid var(--bd);border-radius:8px;padding:8px 10px;font-size:.9rem}"
-"button{background:var(--acc);color:#fff;border:0;border-radius:8px;padding:8px 14px;font-weight:600;font-size:.88rem;cursor:pointer}"
+"button{background:linear-gradient(90deg,var(--acc),var(--acc2));color:#fff;border:0;border-radius:8px;padding:8px 14px;font-weight:600;font-size:.88rem;cursor:pointer}"
 "button.sec{background:#283044}button.warn{background:#b45309}button.bad{background:#b91c1c}button:disabled{opacity:.5;cursor:default}"
 ".bar{height:10px;background:#10131b;border-radius:99px;overflow:hidden;border:1px solid var(--bd);margin-top:8px}"
 ".bar>div{height:100%;width:0;background:var(--acc);transition:width .15s}"
@@ -92,10 +104,15 @@ static const char k_index_html[] =
 ".pad-dot{position:absolute;width:12px;height:12px;border-radius:50%;background:var(--acc);transform:translate(-50%,-50%);left:50%;top:50%;box-shadow:0 0 8px var(--acc)}"
 ".bgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(62px,1fr));gap:6px;margin-top:10px}"
 ".bchip{background:#12151e;border:1px solid var(--bd);border-radius:7px;padding:6px 4px;text-align:center;font-size:.76rem;font-weight:600;color:var(--mut);user-select:none;transition:background .05s,color .05s,border-color .05s}"
-".bchip.on{background:var(--acc);color:#fff;border-color:var(--acc);box-shadow:0 0 10px rgba(255,107,53,.45)}"
+".bchip.on{background:linear-gradient(90deg,var(--acc),var(--acc2));color:#fff;border-color:var(--acc);box-shadow:0 0 10px rgba(252,74,31,.45)}"
+".toollink{display:flex;align-items:center;justify-content:space-between;gap:10px;background:#12151e;border:1px solid var(--bd);"
+"border-radius:8px;padding:10px 12px;color:var(--fg);text-decoration:none;font-weight:600;font-size:.92rem}"
+".toollink small{color:var(--mut);font-weight:400;display:block}"
 "</style></head><body>"
-"<h1>Stadia Wireless Adapter <span class='pill exp'>EXPERIMENTAL</span></h1>"
-"<div class=sub>Firmware <span id=ver>...</span> &middot; Slot <span id=slot>...</span> &middot; <span id=conn class='pill wait'>Checking...</span></div>"
+"<h1><span class=title-grad>Stadia Wireless Adapter</span> <span class='pill exp'>EXPERIMENTAL</span></h1>"
+"<div class=sub>Firmware <span id=ver>...</span> &middot; Slot <span id=slot>...</span> &middot; <span id=conn class='pill wait'>Checking...</span>"
+" <span id=pillUp class='pill ok' style='display:none'></span>"
+" <span id=pillLog class='pill wait' style='display:none'>USB Log Active</span></div>"
 
 "<div class=card><div class=grid>"
 "<div class=stat><div class=k>Battery</div><div class=v id=batt>--</div></div>"
@@ -219,6 +236,13 @@ static const char k_index_html[] =
 "<button class=sec onclick='clearLog()' style='margin-left:auto'>Clear Log</button></div>"
 "<div id=logMsg class=msg></div></div>"
 
+"<div class=card><h2>Controller Firmware Tools</h2>"
+"<a class=toollink href='https://luigimannoni.github.io/stadia-controller-flasher/' target=_blank rel=noopener>"
+"<span>Stadia Controller Flasher<br><small style='margin-top:2px'>Switch the controller itself between Bluetooth and Wi-Fi firmware</small></span>"
+"<span class=title-grad style='font-size:1.1rem'>&#8599;</span></a>"
+"<small style='margin-top:8px'>Third-party tool, opens in a new tab - not made or hosted by this dongle. It flashes the "
+"physical Stadia controller; this dongle's own Web UI only updates the dongle.</small></div>"
+
 "<script>"
 "let curMute=false,initDone=false;"
 "function msg(id,t,e){const el=document.getElementById(id);el.textContent=t;el.className='msg'+(e?' err':'');}"
@@ -229,6 +253,11 @@ static const char k_index_html[] =
 "const c=document.getElementById('conn');"
 "if(mp>1){c.textContent=(d.connected_count||0)+' / '+mp+' Controllers Connected';c.className='pill '+((d.connected_count>0)?'ok':'wait');}"
 "else{c.textContent=d.ready?'Controller Connected':'Waiting for Controller';c.className='pill '+(d.ready?'ok':'wait');}"
+"const pwu=document.getElementById('pillUp');"
+"if(d.uplink_configured&&d.uplink_enabled){pwu.style.display='inline-block';"
+"pwu.textContent='Home Wi-Fi '+(d.uplink_connected?'Connected':'Connecting...');"
+"pwu.className='pill '+(d.uplink_connected?'ok':'wait');}else{pwu.style.display='none';}"
+"const pwl=document.getElementById('pillLog');pwl.style.display=d.log_enabled?'inline-block':'none';"
 "document.getElementById('batt').textContent=d.battery_pct>=0?d.battery_pct+'%':'Waiting...';"
 "document.getElementById('mode').textContent=(MODES[d.usb_mode]||'Unknown')+(mp>1?' ('+mp+'P)':'');"
 "if(d.hotkeys){hk=d.hotkeys;if(hkRec<0)drawHk();}"
