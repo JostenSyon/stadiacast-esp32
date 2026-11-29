@@ -26,6 +26,7 @@
 #include "esp_system.h"
 #include "esp_timer.h"
 #include "esp_wifi.h"
+#include "nvs.h"
 #include "lwip/inet.h"
 #include "lwip/sockets.h"
 
@@ -114,7 +115,8 @@ typedef struct {
     char        ctrl_pwd[64];
     mbedtls_ssl_context ssl;
     dtls_timer_t timer;
-    const uint8_t *rx_ptr;   /* points into g_udp_buf; valid only during pump_dtls() */
+    uint8_t     rx_buf[RX_BUF_MAX];   /* used only when zero-copy rx is off */
+    const uint8_t *rx_ptr;   /* rx_buf, or g_udp_buf (zero-copy) - valid only during pump_dtls() */
     size_t      rx_len;
     bool        dtls_seen;
     bool        handshake_done;
@@ -192,6 +194,10 @@ STADIA_EXT_BSS static stadia_player_t g_players[STADIA_MAX_PLAYERS];
 
 /* Task-owned scratch buffers (off stack) */
 STADIA_EXT_BSS static uint8_t g_udp_buf[RX_BUF_MAX];
+/* Advanced option: DTLS receive straight from g_udp_buf (no per-link copy). Read from NVS at boot. */
+static bool g_zero_copy = false;
+#define ZC_NVS_NS  "stadiacast"
+#define ZC_NVS_KEY "zcopy"
 STADIA_EXT_BSS static uint8_t g_app_buf[RX_BUF_MAX];
 STADIA_EXT_BSS static uint8_t g_wire_tx[WIRE_HDR_LEN + TX_BUF_MAX];
 STADIA_EXT_BSS static uint8_t g_rpc_tx[TX_BUF_MAX];
@@ -1484,10 +1490,17 @@ static void service_socket(dtls_link_t *L) {
                 link_reset(L);
                 L->dtls_seen = true;
             }
-            L->rx_ptr = g_udp_buf;
+            if (g_zero_copy) {
+                L->rx_ptr = g_udp_buf;
+            } else {
+                memcpy(L->rx_buf, g_udp_buf, (size_t)n);
+                L->rx_ptr = L->rx_buf;
+            }
             L->rx_len = (size_t)n;
             pump_dtls(L);
-            L->rx_len = 0;   /* g_udp_buf is reused by the next recvfrom() */
+            if (g_zero_copy) {
+                L->rx_len = 0;   /* g_udp_buf is reused by the next recvfrom() */
+            }
         } else if (b0 >= 128 && b0 <= 191 && !L->is_game && L->slot == 0 &&
                    usb_gamepad_get_max_players() == 1 && L->srtp.keys_ready) {
             uint8_t pt = g_udp_buf[1] & 0x7Fu;
@@ -1893,6 +1906,29 @@ static void stadia_transport_task(void *arg) {
     }
 }
 
+bool stadia_transport_get_zero_copy(void) { return g_zero_copy; }
+
+bool stadia_transport_get_zero_copy_saved(void) {
+    nvs_handle_t h;
+    uint8_t v = 0;
+    if (nvs_open(ZC_NVS_NS, NVS_READONLY, &h) == ESP_OK) {
+        (void)nvs_get_u8(h, ZC_NVS_KEY, &v);
+        nvs_close(h);
+    }
+    return v != 0;
+}
+
+bool stadia_transport_set_zero_copy_saved(bool on) {
+    nvs_handle_t h;
+    if (nvs_open(ZC_NVS_NS, NVS_READWRITE, &h) != ESP_OK) {
+        return false;
+    }
+    bool ok = nvs_set_u8(h, ZC_NVS_KEY, on ? 1 : 0) == ESP_OK && nvs_commit(h) == ESP_OK;
+    nvs_close(h);
+    return ok;
+}
+
 void stadia_transport_init(void) {
+    g_zero_copy = stadia_transport_get_zero_copy_saved();
     xTaskCreatePinnedToCore(stadia_transport_task, "stadia_rtc", TRANSPORT_STACK, NULL, 6, NULL, 0);
 }

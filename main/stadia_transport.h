@@ -12,6 +12,9 @@
 #define STADIA_SLOT_GAME_PORT(slot) (uint16_t)(STADIA_GAME_LOCAL_UDP_PORT + (slot) * 4)
 
 void stadia_transport_init(void);
+bool stadia_transport_get_zero_copy(void);        /* active since boot */
+bool stadia_transport_get_zero_copy_saved(void);  /* stored in NVS, applies after reboot */
+bool stadia_transport_set_zero_copy_saved(bool on);
 void stadia_transport_set_remote(const char *ice_ufrag, const char *ice_pwd,
                                  const char *cand_ip, uint16_t cand_port);
 void stadia_transport_set_remote_slot(int slot, const char *ice_ufrag, const char *ice_pwd,
