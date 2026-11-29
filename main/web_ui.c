@@ -175,6 +175,8 @@ static const char k_index_html[] =
 "<option value=256>1.0x</option><option value=384>1.5x</option><option value=512>2.0x</option><option value=640>2.5x</option></select></div>"
 "<div class=row><label>Stick Deadzone</label><select id=selDz onchange='postSet({stick_dz:+this.value})'>"
 "<option value=0>0% (Raw)</option><option value=1310>4%</option><option value=2621>8%</option></select></div>"
+"<div class=row><label>Stick Center <span class='pill exp'>EXP</span></label><button class=sec onclick='calCenter()'>Calibrate</button> <button class=sec onclick='postSet({center_reset:true},\"ctrMsg\")'>Reset</button> <span id=ctrInfo style='color:var(--mut);font-size:.82rem'></span></div>"
+"<small>Leave both sticks untouched, then press Calibrate (takes about 1 second). The resting position is saved and subtracted before the deadzone.</small><div id=ctrMsg class=msg></div>"
 "<div class=row><label>Wi-Fi TX Power</label><select id=selTx onchange='postSet({wifi_tx_qdbm:+this.value})'>"
 "<option value=32>+8 dBm (Coolest)</option><option value=44>+11 dBm</option><option value=52>+13 dBm (Default)</option><option value=64>+16 dBm</option><option value=80>+20 dBm (Max Range)</option></select></div>"
 "<div class=row><label>Status LED</label><select id=selLedPre onchange='applyLedPreset(this.value)'>"
@@ -244,8 +246,8 @@ static const char k_index_html[] =
 "<label><input type=checkbox id=chkLog onchange='postSet({log_enabled:this.checked},\"logMsg\")'> Enable USB Handshake Log (saves CPU/RAM when off)</label>"
 "<button class=sec onclick='clearLog()' style='margin-left:auto'>Clear Log</button></div>"
 "<div id=logMsg class=msg></div>"
-"<details style='margin-top:.6rem'><summary style='cursor:pointer;color:var(--mut)'>Advanced (experimental)</summary>"
-"<div class=row style='margin-top:.5rem'><label><input type=checkbox id=chkZc onchange='postSet({zero_copy:this.checked},\"zcMsg\")'> Zero-copy DTLS receive (needs reboot)</label></div>"
+"<details style='margin-top:.6rem'><summary style='cursor:pointer;color:var(--mut)'>Advanced</summary>"
+"<div class=row style='margin-top:.5rem'><label><input type=checkbox id=chkZc onchange='postSet({zero_copy:this.checked},\"zcMsg\")'> Zero-copy DTLS receive <span class='pill exp'>EXP</span> (needs reboot)</label></div>"
 "<small>Every packet from the controller is normally copied once into a private buffer before it is decrypted. With this on, it is decrypted straight from the network buffer, so the copy (about 1 KB per packet) is skipped. Gain: slightly less CPU work on the input stream, in the order of microseconds per packet - too small to feel, kept as an option in case it helps on a loaded Wi-Fi. Off by default. Takes effect after a reboot.</small>"
 "<div id=zcMsg class=msg></div></details></div>"
 
@@ -297,7 +299,7 @@ static const char k_index_html[] =
 "document.getElementById('selBle').value=d.ble_auto?'1':'0';"
 "document.getElementById('staSsid').value=d.sta_ssid||'';document.getElementById('otaUrl').value=d.ota_url||'';OTA_FILE=d.ota_file||OTA_FILE;OTA_UP='https://github.com/erikb-lab/stadiacast-esp32/releases/latest/download/'+OTA_FILE;OTA_EXP='https://github.com/JostenSyon/stadiacast-esp32/releases/download/experimental/'+OTA_FILE;otaSrcInit(d.ota_url||'');"
 "document.getElementById('upEnable').checked=!!d.uplink_configured;"
-"document.getElementById('chkLog').checked=!!d.log_enabled;document.getElementById('chkZc').checked=!!d.zero_copy_saved;}"
+"document.getElementById('chkLog').checked=!!d.log_enabled;document.getElementById('chkZc').checked=!!d.zero_copy_saved;var ct=d.center||[0,0,0,0];document.getElementById('ctrInfo').textContent=(ct[0]||ct[1]||ct[2]||ct[3])?('L '+ct[0]+','+ct[1]+'  R '+ct[2]+','+ct[3]):'not set';}"
 "}catch(e){}}"
 "async function postSet(obj,mid='setMsg'){try{const r=await fetch('/api/settings',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(obj)});"
 "const d=await r.json();msg(mid,d.msg||(d.ok?'Saved':'Failed'),!d.ok);poll();}catch(e){msg(mid,'Request failed',true);}}"
@@ -307,6 +309,7 @@ static const char k_index_html[] =
 "function applyLedPreset(v){if(v==='custom'){document.getElementById('ledCust').style.display='flex';return;}"
 "document.getElementById('ledCust').style.display='none';const [t,g]=v.split(':').map(Number);"
 "document.getElementById('selLedType').value=t;document.getElementById('inLedPin').value=g;postSet({led_type:t,led_gpio:g});}"
+"function calCenter(){postSet({calibrate_center:true},'ctrMsg');setTimeout(poll,1800);}"
 "function saveCustomLed(){postSet({led_type:+document.getElementById('selLedType').value,led_gpio:parseInt(document.getElementById('inLedPin').value,10)});}"
 "async function ghTag(repo){const r=await fetch('https://api.github.com/repos/'+repo+'/releases/latest');"
 "if(r.status===404)return null;if(!r.ok)throw new Error('gh');const j=await r.json();return j.tag_name||null;}"
@@ -498,6 +501,12 @@ static esp_err_t get_api_status(httpd_req_t *req) {
     cJSON_AddStringToObject(root, "ota_file", OTA_VARIANT_FILE);
     cJSON_AddStringToObject(root, "ota_msg", ota_msg);
     cJSON_AddBoolToObject(root, "log_enabled", usb_modes_extra_get_log_enabled());
+    {
+        int16_t ctr[4];
+        usb_gamepad_get_center(0, ctr);
+        cJSON *ca = cJSON_AddArrayToObject(root, "center");
+        for (int i = 0; i < 4; i++) { cJSON_AddItemToArray(ca, cJSON_CreateNumber(ctr[i])); }
+    }
     cJSON_AddBoolToObject(root, "zero_copy", stadia_transport_get_zero_copy());
     cJSON_AddBoolToObject(root, "zero_copy_saved", stadia_transport_get_zero_copy_saved());
     status_led_type_t led_t = STATUS_LED_TYPE_GPIO_ACTIVE_LOW;
@@ -584,6 +593,17 @@ static esp_err_t post_api_settings(httpd_req_t *req) {
     if ((it = cJSON_GetObjectItem(j, "log_enabled")) && cJSON_IsBool(it)) {
         usb_modes_extra_set_log_enabled(cJSON_IsTrue(it));
         msg = cJSON_IsTrue(it) ? "USB log enabled" : "USB log disabled";
+    }
+    if ((it = cJSON_GetObjectItem(j, "calibrate_center")) && cJSON_IsTrue(it)) {
+        usb_gamepad_center_cal_start();
+        vTaskDelay(pdMS_TO_TICKS(1200));
+        int rej = 0;
+        int ok = usb_gamepad_center_cal_finish(&rej);
+        msg = ok ? "Stick center saved" : (rej ? "Sticks not at rest - leave them untouched and retry" : "No controller input - connect the controller and retry");
+    }
+    if ((it = cJSON_GetObjectItem(j, "center_reset")) && cJSON_IsTrue(it)) {
+        usb_gamepad_center_reset();
+        msg = "Stick center reset";
     }
     if ((it = cJSON_GetObjectItem(j, "zero_copy")) && cJSON_IsBool(it)) {
         msg = stadia_transport_set_zero_copy_saved(cJSON_IsTrue(it))

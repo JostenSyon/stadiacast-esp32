@@ -158,6 +158,10 @@ static uint16_t s_multi_ms_os_20_len = MS_OS_20_DESC_SET_LEN;
 /* ---------------- Shared State & Core-1 Marshaling ---------------- */
 static usb_gamepad_mode_t s_mode = USB_GAMEPAD_MODE_STADIA_HID;
 static uint8_t  s_max_players = 1;
+#define NVS_KEY_CENTER      "ctr"
+static int16_t s_center[USB_MAX_PLAYERS][4];   /* rest offset of lx, ly, rx, ry per slot */
+static bool    s_cal_active;
+static struct { int64_t sum[4]; int32_t mn[4], mx[4]; uint32_t n; } s_cal[USB_MAX_PLAYERS];
 static uint16_t s_stick_deadzone = 0; /* 0..8192 (0=raw, 1310=4%, 2621=8%) */
 static portMUX_TYPE s_hid_mux = portMUX_INITIALIZER_UNLOCKED;
 
@@ -639,6 +643,26 @@ void usb_gamepad_send_slot(int slot,
                            int32_t rx, int32_t ry,
                            uint32_t lt, uint32_t rt) {
     if (slot < 0 || slot >= USB_MAX_PLAYERS) return;
+    if (s_cal_active) {
+        const int32_t v[4] = { lx, ly, rx, ry };
+        portENTER_CRITICAL(&s_hid_mux);
+        if (s_cal_active) {
+            for (int i = 0; i < 4; i++) {
+                s_cal[slot].sum[i] += v[i];
+                if (s_cal[slot].n == 0 || v[i] < s_cal[slot].mn[i]) s_cal[slot].mn[i] = v[i];
+                if (s_cal[slot].n == 0 || v[i] > s_cal[slot].mx[i]) s_cal[slot].mx[i] = v[i];
+            }
+            s_cal[slot].n++;
+        }
+        portEXIT_CRITICAL(&s_hid_mux);
+    }
+    const int16_t *ctr = s_center[slot];
+    if (ctr[0] | ctr[1] | ctr[2] | ctr[3]) {
+        lx = clamp_i16(lx - ctr[0]);
+        ly = clamp_i16(ly - ctr[1]);
+        rx = clamp_i16(rx - ctr[2]);
+        ry = clamp_i16(ry - ctr[3]);
+    }
     uint16_t dz = s_stick_deadzone;
     if (dz > 0) {
         apply_radial_deadzone(&lx, &ly, dz);
@@ -1009,6 +1033,62 @@ void usb_gamepad_set_deadzone(uint16_t dz) {
     }
 }
 
+static void center_store(void) {
+    nvs_handle_t h;
+    if (nvs_open(NVS_NS_USB, NVS_READWRITE, &h) == ESP_OK) {
+        if (nvs_set_blob(h, NVS_KEY_CENTER, s_center, sizeof(s_center)) == ESP_OK) {
+            (void)nvs_commit(h);
+        }
+        nvs_close(h);
+    }
+}
+
+void usb_gamepad_center_cal_start(void) {
+    portENTER_CRITICAL(&s_hid_mux);
+    memset(s_cal, 0, sizeof(s_cal));
+    s_cal_active = true;
+    portEXIT_CRITICAL(&s_hid_mux);
+}
+
+/* A slot is accepted only if it got enough samples, the sticks stayed still and near center. */
+int usb_gamepad_center_cal_finish(int *rejected_mask) {
+    int ok = 0, rej = 0;
+    portENTER_CRITICAL(&s_hid_mux);
+    s_cal_active = false;
+    for (int sl = 0; sl < USB_MAX_PLAYERS; sl++) {
+        if (s_cal[sl].n == 0) continue;
+        bool good = s_cal[sl].n >= 20;
+        int16_t m[4] = {0};
+        for (int i = 0; i < 4 && good; i++) {
+            int32_t mean = (int32_t)(s_cal[sl].sum[i] / (int64_t)s_cal[sl].n);
+            if (s_cal[sl].mx[i] - s_cal[sl].mn[i] > 4000 || mean > 12000 || mean < -12000) good = false;
+            m[i] = (int16_t)mean;
+        }
+        if (good) {
+            memcpy(s_center[sl], m, sizeof(m));
+            ok |= 1 << sl;
+        } else {
+            rej |= 1 << sl;
+        }
+    }
+    portEXIT_CRITICAL(&s_hid_mux);
+    if (ok) center_store();
+    if (rejected_mask) *rejected_mask = rej;
+    return ok;
+}
+
+void usb_gamepad_center_reset(void) {
+    portENTER_CRITICAL(&s_hid_mux);
+    memset(s_center, 0, sizeof(s_center));
+    portEXIT_CRITICAL(&s_hid_mux);
+    center_store();
+}
+
+void usb_gamepad_get_center(int slot, int16_t out[4]) {
+    if (slot < 0 || slot >= USB_MAX_PLAYERS) slot = 0;
+    memcpy(out, s_center[slot], sizeof(s_center[slot]));
+}
+
 uint16_t usb_gamepad_get_deadzone(void) {
     return s_stick_deadzone;
 }
@@ -1106,6 +1186,11 @@ void usb_gamepad_init(usb_rumble_cb_t rumble_cb) {
         uint8_t saved_batt = 100;
         if (nvs_open(NVS_NS_USB, NVS_READONLY, &h) == ESP_OK) {
             (void)nvs_get_u16(h, NVS_KEY_STICK_DZ, &saved_dz);
+            size_t cl = sizeof(s_center);
+            int16_t tmp[USB_MAX_PLAYERS][4];
+            if (nvs_get_blob(h, NVS_KEY_CENTER, tmp, &cl) == ESP_OK && cl == sizeof(tmp)) {
+                memcpy(s_center, tmp, sizeof(s_center));
+            }
             if (nvs_get_u8(h, NVS_KEY_LAST_BATT, &saved_batt) == ESP_OK && saved_batt <= 100u) {
                 s_battery_pct[0] = saved_batt;
                 s_saved_batt_pct = (int8_t)saved_batt;
