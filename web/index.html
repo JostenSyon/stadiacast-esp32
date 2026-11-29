@@ -36,6 +36,7 @@ details{margin-top:10px}summary{cursor:pointer;color:var(--mut)}
 table{border-collapse:collapse;width:100%;font-size:.85rem;margin-top:8px}td,th{border-bottom:1px solid var(--bd);padding:6px;text-align:left}
 a{color:#ff7b5c}
 .intro p{color:var(--fg)}.path{display:grid;gap:6px;margin-top:6px;font-size:.92rem;color:var(--mut)}.path b{color:var(--fg)}
+.feats{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:14px;text-align:center}.feat svg{width:64px;height:64px;padding:8px;background:#232938;border-radius:20px}.feat b{display:block;margin-top:6px;font-size:.95rem}.feat small{display:block;color:var(--mut);font-size:.8rem;line-height:1.35}
 footer{margin-top:28px;color:var(--mut);font-size:.82rem}
 code{background:#0b0d13;padding:1px 6px;border-radius:5px}
 </style>
@@ -53,6 +54,7 @@ code{background:#0b0d13;padding:1px 6px;border-radius:5px}
   <div class="path" data-i-html="ipath"></div>
 </section>
 
+<section class="card feats"><div class="feat"><svg viewBox="0 0 64 64" aria-hidden="true"><g fill="#9aa3b5" stroke="#5b6478" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"><path d="M12 40V30a20 20 0 0 1 40 0v10" fill="none"/><rect x="8" y="36" width="12" height="18" rx="6"/><rect x="44" y="36" width="12" height="18" rx="6"/></g></svg><b data-i="f1t"></b><small data-i="f1d"></small></div><div class="feat"><svg viewBox="0 0 64 64" aria-hidden="true"><g fill="#9aa3b5" stroke="#5b6478" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"><g transform="translate(6 0) scale(.82 .9) translate(3 3)"><path d="M20 20h24c6 0 9 5 11 14l2 8c1 5-2 8-6 7-3-1-5-4-7-6H20c-2 2-4 5-7 6-4 1-7-2-6-7l2-8c2-9 5-14 11-14z"/><path d="M22 29v8M18 33h8" fill="none"/><circle cx="41" cy="30" r="2" fill="#5b6478" stroke="none"/><circle cx="46" cy="35" r="2" fill="#5b6478" stroke="none"/></g><path d="M3 26q-3 7 0 14M8 28q-2 5 0 10M61 26q3 7 0 14M56 28q2 5 0 10" fill="none"/></g></svg><b data-i="f2t"></b><small data-i="f2d"></small></div><div class="feat"><svg viewBox="0 0 64 64" aria-hidden="true"><g fill="#9aa3b5" stroke="#5b6478" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"><path d="M6 46A26 26 0 0 1 58 46z"/><path d="M12 40l3 2M17 29l3 3M32 22v4M47 29l-3 3M52 40l-3 2" fill="none"/><path d="M32 46L15 35" fill="none" stroke="#14171f" stroke-width="5"/><circle cx="32" cy="46" r="4" fill="#5b6478" stroke="none"/><text x="32" y="60" text-anchor="middle" font-size="15" font-weight="700" font-family="system-ui,sans-serif" fill="#5b6478" stroke="none">ms</text></g></svg><b data-i="f3t"></b><small data-i="f3d"></small></div><div class="feat"><svg viewBox="0 0 64 64" aria-hidden="true"><g fill="#9aa3b5" stroke="#5b6478" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"><rect x="6" y="20" width="44" height="26" rx="8"/><rect x="52" y="28" width="6" height="10" rx="3"/><rect x="12" y="26" width="22" height="14" rx="4" fill="#5b6478" stroke="none"/></g></svg><b data-i="f4t"></b><small data-i="f4d"></small></div><div class="feat"><svg viewBox="0 0 64 64" aria-hidden="true"><g fill="#9aa3b5" stroke="#5b6478" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"><rect x="8" y="14" width="48" height="34" rx="8"/><circle cx="42" cy="31" r="9" fill="#5b6478" stroke="none"/><path d="M14 22h16M14 28h10" fill="none"/><path d="M20 54h24" fill="none"/></g></svg><b data-i="f5t"></b><small data-i="f5d"></small></div></section>
 <section class="card">
   <h2><span class="step">1</span><span data-i="h4"></span></h2>
   <p data-i="p4"></p>
@@ -114,7 +116,7 @@ code{background:#0b0d13;padding:1px 6px;border-radius:5px}
 
 <script>
 const T={
-it:{ih:"Il posto per ridare vita al controller Stadia",
+it:{f5t:"Compatibilità",f5d:"Si presenta come Xbox 360 (XInput), Switch Pro o PS3",f1t:"Cuffie",f1d:"Jack audio del controller funzionante",f2t:"Vibrazione",f2d:"Il motore interno del pad torna a vibrare",f3t:"Bassa latenza",f3d:"Connessione Wi-Fi diretta, più reattiva del Bluetooth",f4t:"Batteria",f4d:"Stato di carica visibile",ih:"Il posto per ridare vita al controller Stadia",
 ip1:"Qui trovi gli strumenti che consigliamo per continuare a usare il controller Stadia dopo la chiusura del servizio: il flasher del firmware del controller e il nostro firmware per il dongle.",
 ip2:"Con il firmware Bluetooth hai solo i tasti. Con il firmware Wi-Fi e un dongle ESP32 compatibile il controller diventa un gamepad USB universale e recuperi vibrazione, cuffie e stato della batteria.",
 ipath:"<div><b>1.</b> Controller bloccato sul Bluetooth? Nessun problema: con il tool qui sotto lo riporti al firmware Wi-Fi, segui le istruzioni e poi torni qui.</div><div><b>2.</b> Installi il firmware sul dongle ESP32.</div><div><b>3.</b> Colleghi il controller e personalizzi tutto dalla pagina del dongle.</div>",
@@ -134,7 +136,7 @@ open4:"Apri il tool (luigimannoni)",w4:"Non è nostro e non lo ospitiamo: lo apr
 adv:"Avanzate: schede, file e checksum",var:"File",sha:"SHA-256 (merged, quad):",
 fork:"Fork non ufficiale di stadiacast-esp32 di erikb-lab, a sua volta basato su jkfran/stadiacast. Le nostre modifiche sono GPL-3.0-or-later.",
 tm:"Google e Stadia sono marchi di Google LLC. Progetto non affiliato."},
-en:{ih:"The place to bring your Stadia controller back to life",
+en:{f5t:"Compatibility",f5d:"Appears as Xbox 360 (XInput), Switch Pro or PS3",f1t:"Headphones",f1d:"Controller audio jack works again",f2t:"Rumble",f2d:"The pad's internal motor vibrates again",f3t:"Low latency",f3d:"Direct Wi-Fi link, more responsive than Bluetooth",f4t:"Battery",f4d:"Charge level visible",ih:"The place to bring your Stadia controller back to life",
 ip1:"Here you find the tools we recommend to keep using the Stadia controller after the service shutdown: the controller firmware flasher and our firmware for the dongle.",
 ip2:"On Bluetooth firmware you only get the buttons. With Wi-Fi firmware and a compatible ESP32 dongle the controller becomes a universal USB gamepad, and you get rumble, headset and battery status back.",
 ipath:"<div><b>1.</b> Controller stuck on Bluetooth? No problem: use the tool below to put it back on Wi-Fi firmware, follow its instructions, then come back here.</div><div><b>2.</b> Install the firmware on the ESP32 dongle.</div><div><b>3.</b> Connect the controller and customise everything from the dongle's page.</div>",
