@@ -245,8 +245,8 @@ static const char k_index_html[] =
 "<button class=sec onclick='clearLog()' style='margin-left:auto'>Clear Log</button></div>"
 "<div id=logMsg class=msg></div>"
 "<details style='margin-top:.6rem'><summary style='cursor:pointer;color:var(--mut)'>Advanced (experimental)</summary>"
-"<div class=row style='margin-top:.5rem'><label><input type=checkbox id=chkZc onchange='postSet({zero_copy:this.checked},\"zcMsg\")'> Zero-copy DTLS receive (takes effect after reboot)</label></div>"
-"<small>Skips one packet copy per received frame. Off by default. Reboot the dongle to apply.</small>"
+"<div class=row style='margin-top:.5rem'><label><input type=checkbox id=chkZc onchange='postSet({zero_copy:this.checked},\"zcMsg\")'> Zero-copy DTLS receive (needs reboot)</label></div>"
+"<small>Every packet from the controller is normally copied once into a private buffer before it is decrypted. With this on, it is decrypted straight from the network buffer, so the copy (about 1 KB per packet) is skipped. Gain: slightly less CPU work on the input stream, in the order of microseconds per packet - too small to feel, kept as an option in case it helps on a loaded Wi-Fi. Off by default. Takes effect after a reboot.</small>"
 "<div id=zcMsg class=msg></div></details></div>"
 
 "<div class=card><h2>Controller Firmware Tools</h2>"
