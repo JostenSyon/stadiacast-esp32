@@ -104,6 +104,13 @@ CUH-ZCT2x (idle input status byte `0x1b`, device class 0, self-powered 500 mA co
 HID `bInterval` 5). **A PS4 still does not accept the dongle as a controller**; the cause
 is not established. Switch Pro and XInput work.
 
+## Release candidate (1.8.9-hotkeys.4-rc1)
+
+- Web UI is served pre-gzipped by default (page 25,485 -> 8,234 bytes, -67.7%).
+  Turn it off with `CONFIG_WEBUI_GZIP_STATIC=n` for debugging.
+- Includes the DNS-sink stack overflow fixes, uplink reconnect backoff, signaling
+  semaphore fixes, OTA download yield and LED error logging.
+
 ## Building
 
 Same as upstream: ESP-IDF v5.5.4. The new `espressif/mdns` component is fetched on the

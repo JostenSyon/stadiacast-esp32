@@ -2,9 +2,9 @@ menu "StadiaCast Web UI"
 
     config WEBUI_GZIP_STATIC
         bool "Serve the Web UI pre-gzipped (Content-Encoding: gzip)"
-        default n
+        default y
         help
-            Debug/experimental, for comparing against the default build. Compresses
+            Enabled by default (page 25,485 -> 8,234 bytes). Disable for debugging. Compresses
             the static Web UI page at build time (from the same k_index_html source
             in web_ui.c - nothing is duplicated) and serves it with
             Content-Encoding: gzip instead of plain text. The browser decompresses
