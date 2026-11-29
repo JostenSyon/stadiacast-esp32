@@ -148,9 +148,16 @@ Updating a running dongle without a serial port: `POST` the app `.bin` as the ra
 
 ## Credits and license
 
-This fork's changes are GPL-3.0-or-later (see [`LICENSE`](LICENSE)); upstream code keeps
-its MIT terms (see [`NOTICE`](NOTICE) and `LICENSES/`).
-
-
-See [`NOTICE`](NOTICE). All credit for the project goes to the upstream author and to
-[jkfran/stadiacast](https://github.com/jkfran/stadiacast).
+- This fork's own changes: Copyright (c) 2026 JostenSyon, **GPL-3.0-or-later**
+  ([`LICENSE`](LICENSE)). Free to use, copy and modify; anything you distribute that
+  includes this code, paid or free, must ship its source under the same license and keep
+  the copyright notices.
+- Upstream code ([erikb-lab/stadiacast-esp32](https://github.com/erikb-lab/stadiacast-esp32))
+  is not relicensed and keeps the upstream author's terms (MIT, as stated by the author).
+  All credit for the project goes to the upstream author and to
+  [jkfran/stadiacast](https://github.com/jkfran/stadiacast) (MIT, see
+  [`LICENSES/`](LICENSES/MIT-jkfran-stadiacast.txt)).
+- ESP-IDF and the components in `managed_components/` keep their own licenses.
+- No Google firmware or proprietary code is included. The TLS private key
+  (`main/certs/privkey.pem`) is not part of this repository and must never be committed.
+- Google and Stadia are trademarks of Google LLC. Not affiliated with or endorsed by Google.
