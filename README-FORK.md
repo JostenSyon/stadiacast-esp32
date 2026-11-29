@@ -153,7 +153,9 @@ Updating a running dongle without a serial port: `POST` the app `.bin` as the ra
   includes this code, paid or free, must ship its source under the same license and keep
   the copyright notices.
 - Upstream code ([erikb-lab/stadiacast-esp32](https://github.com/erikb-lab/stadiacast-esp32))
-  is not relicensed and keeps the upstream author's terms (MIT, as stated by the author).
+  is not ours and is **not relicensed** by this fork. The upstream repository has no
+  license file; its author gave permission to fork and modify it, but no formal license
+  has been published. The GPL above covers only the changes made in this fork.
   All credit for the project goes to the upstream author and to
   [jkfran/stadiacast](https://github.com/jkfran/stadiacast) (MIT, see
   [`LICENSES/`](LICENSES/MIT-jkfran-stadiacast.txt)).
