@@ -17,9 +17,9 @@ Eight actions each have their own button combination, stored in NVS:
 | DualShock 4 | Menu + Options + L1 |
 | Switch Pro | Menu + Options + R1 |
 | PS3 (DS3) | Menu + Options + L3 |
-| Auto-OTA update | Menu + Options + B |
+| Auto-OTA update | Menu + Options + D-pad Up |
 | USB Bootloader | Menu + Options + Y |
-| Home Wi-Fi uplink on/off | Menu + Options + R3 |
+| Home Wi-Fi uplink on/off | Menu + Options + D-pad Down |
 
 Hold the combo for 2 seconds with only those buttons pressed.
 
@@ -58,7 +58,7 @@ Web UI/API at `http://stadiacast.local` (mDNS) or by IP, without joining the don
   `esp_wifi_connect()` immediately on every disconnect (no backoff yet), which scans
   channels and can stall the AP while the router is away. None of this was measured on
   hardware; it is from reading the code.
-- **Hotkey on/off** (default Menu + Options + R3, hold 2 s): toggles a persisted flag
+- **Hotkey on/off** (default Menu + Options + D-pad Down, hold 2 s): toggles a persisted flag
   (`up_en`) and **reboots**. Off = the dongle boots in plain AP mode: no STA, no scans,
   no mDNS, identical to a build without the feature. One long rumble pulse = off, two
   short pulses = on. With no Home Wi-Fi saved the combo only gives a warning pulse.

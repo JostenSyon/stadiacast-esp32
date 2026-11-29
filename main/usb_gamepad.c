@@ -873,9 +873,9 @@ static const uint32_t k_hk_default[USB_HOTKEY_COUNT] = {
     [USB_GAMEPAD_MODE_DS4]        = (1u << 4) | (1u << 5) | (1u << 8),
     [USB_GAMEPAD_MODE_SWITCH_PRO] = (1u << 4) | (1u << 5) | (1u << 9),
     [USB_GAMEPAD_MODE_PS3]        = (1u << 4) | (1u << 5) | (1u << 6),
-    [USB_HOTKEY_OTA]              = (1u << 4) | (1u << 5) | (1u << 13), /* + B */
+    [USB_HOTKEY_OTA]              = (1u << 4) | (1u << 5) | (1u << 0),  /* + D-pad Up */
     [USB_HOTKEY_BOOTLOADER]       = (1u << 4) | (1u << 5) | (1u << 15), /* + Y */
-    [USB_HOTKEY_UPLINK]           = (1u << 4) | (1u << 5) | (1u << 7),  /* + R3 */
+    [USB_HOTKEY_UPLINK]           = (1u << 4) | (1u << 5) | (1u << 1),  /* + D-pad Down */
 };
 static uint32_t s_hotkeys[USB_HOTKEY_COUNT];
 static bool     s_hotkeys_loaded = false;
