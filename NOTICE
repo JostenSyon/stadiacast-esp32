@@ -4,13 +4,24 @@ StadiaCast ESP32 — fork "hotkeys" (version 1.8.9-hotkeys.N)
 This is a modified version of stadiacast-esp32 by erikb-lab
 (https://github.com/erikb-lab/stadiacast-esp32), based on upstream v1.8.9.
 
-Upstream license
-----------------
-The upstream author stated (private message to the maintainer of this fork)
-that the project is MIT-licensed and that it may be modified and redistributed.
-NOTE: the upstream repository at v1.8.9 does not contain a LICENSE file. Before
-publishing this fork publicly, ask the upstream author to add one, or add the
-standard MIT text here together with the upstream copyright line.
+License
+-------
+This fork's own changes (everything listed under "What this fork changes" below,
+and any file or hunk added by JostenSyon) are Copyright (c) 2026 JostenSyon and are
+licensed under the GNU General Public License v3.0 or later: see `LICENSE`.
+In short: free to use, copy and modify, but anything you distribute that includes
+this code (paid or free) must be released with its source under the same license,
+and the copyright and license notices must be kept.
+
+Code inherited from upstream keeps its own terms and is NOT relicensed by this fork:
+  - erikb-lab/stadiacast-esp32: the upstream author stated (private message to the
+    maintainer of this fork) that the project is MIT-licensed and may be modified
+    and redistributed. The upstream repository at v1.8.9 does not contain a LICENSE
+    file; the MIT terms are reproduced for reference in `LICENSES/`, and an explicit
+    LICENSE has been requested from the upstream author.
+  - jkfran/stadiacast (MIT): `LICENSES/MIT-jkfran-stadiacast.txt`.
+MIT code is GPL-compatible, so the combined work is distributed under GPLv3, while
+the upstream portions can still be taken from upstream under MIT.
 
 What this fork changes
 ----------------------

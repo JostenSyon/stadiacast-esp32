@@ -148,5 +148,9 @@ Updating a running dongle without a serial port: `POST` the app `.bin` as the ra
 
 ## Credits and license
 
+This fork's changes are GPL-3.0-or-later (see [`LICENSE`](LICENSE)); upstream code keeps
+its MIT terms (see [`NOTICE`](NOTICE) and `LICENSES/`).
+
+
 See [`NOTICE`](NOTICE). All credit for the project goes to the upstream author and to
 [jkfran/stadiacast](https://github.com/jkfran/stadiacast).
