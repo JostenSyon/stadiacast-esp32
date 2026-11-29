@@ -324,7 +324,7 @@ static const char k_index_html[] =
 "document.getElementById('otaUrlRow').style.display=v==='custom'?'':'none';"
 "document.getElementById('otaWarn').style.display=v==='up'?'':'none';}"
 "function otaSrcUrl(){const v=document.getElementById('otaSrc').value;"
-"return v==='fork'?'':(v==='up'?OTA_UP:(v==='exp'?OTA_EXP:document.getElementById('otaUrl').value.trim())));}"
+"return v==='fork'?'':(v==='up'?OTA_UP:(v==='exp'?OTA_EXP:document.getElementById('otaUrl').value.trim()));}"
 "function saveSta(){const ssid=document.getElementById('staSsid').value.trim();const pass=document.getElementById('staPass').value;"
 "const up=document.getElementById('upEnable').checked;"
 "postSet({sta_ssid:ssid,sta_pass:pass,ota_url:otaSrcUrl(),up_ssid:up?ssid:'',up_pass:up?pass:''},'staMsg');}"
