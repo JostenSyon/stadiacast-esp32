@@ -290,7 +290,7 @@ static const char k_index_html[] =
 "else{lp.value='custom';document.getElementById('ledCust').style.display='flex';}"
 "document.getElementById('selLedType').value=d.led_type??0;document.getElementById('inLedPin').value=d.led_gpio??21;"
 "document.getElementById('selBle').value=d.ble_auto?'1':'0';"
-"document.getElementById('staSsid').value=d.sta_ssid||'';document.getElementById('otaUrl').value=d.ota_url||'';otaSrcInit(d.ota_url||'');"
+"document.getElementById('staSsid').value=d.sta_ssid||'';document.getElementById('otaUrl').value=d.ota_url||'';OTA_FILE=d.ota_file||OTA_FILE;OTA_UP='https://github.com/erikb-lab/stadiacast-esp32/releases/latest/download/'+OTA_FILE;otaSrcInit(d.ota_url||'');"
 "document.getElementById('upEnable').checked=!!d.uplink_configured;"
 "document.getElementById('chkLog').checked=!!d.log_enabled;}"
 "}catch(e){}}"
@@ -315,7 +315,7 @@ static const char k_index_html[] =
 "else if(n!==cur){av.textContent='Update available: v'+n+' - press Update Now.';}else{av.textContent='Up to date (v'+cur+').';}}"
 "else if(src==='up'){av.textContent='Source is the original repo: installing it replaces this fork.';}"
 "}catch(e){inf.textContent='';av.className='msg err';av.textContent='Cannot reach GitHub from this browser (no internet on this network?).';}}"
-"var OTA_UP='https://github.com/erikb-lab/stadiacast-esp32/releases/latest/download/stadiacast-esp32.bin';"
+"var OTA_FILE='stadiacast-esp32.bin',OTA_UP='';"
 "function otaSrcInit(u){const s=document.getElementById('otaSrc');s.value=u===''?'fork':(u===OTA_UP?'up':'custom');otaSrcChange();}"
 "function otaSrcChange(){const v=document.getElementById('otaSrc').value;"
 "document.getElementById('otaUrlRow').style.display=v==='custom'?'':'none';"
@@ -488,6 +488,7 @@ static esp_err_t get_api_status(httpd_req_t *req) {
     cJSON_AddNumberToObject(root, "wifi_tx_qdbm", (int)tx_qdbm);
     cJSON_AddStringToObject(root, "sta_ssid", sta_ssid);
     cJSON_AddStringToObject(root, "ota_url", ota_url);
+    cJSON_AddStringToObject(root, "ota_file", OTA_VARIANT_FILE);
     cJSON_AddStringToObject(root, "ota_msg", ota_msg);
     cJSON_AddBoolToObject(root, "log_enabled", usb_modes_extra_get_log_enabled());
     status_led_type_t led_t = STATUS_LED_TYPE_GPIO_ACTIVE_LOW;
