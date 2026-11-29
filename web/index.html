@@ -35,6 +35,7 @@ ol{margin:6px 0 0;padding-left:20px}li{margin:4px 0}
 details{margin-top:10px}summary{cursor:pointer;color:var(--mut)}
 table{border-collapse:collapse;width:100%;font-size:.85rem;margin-top:8px}td,th{border-bottom:1px solid var(--bd);padding:6px;text-align:left}
 a{color:#ff7b5c}
+.intro p{color:var(--fg)}.path{display:grid;gap:6px;margin-top:6px;font-size:.92rem;color:var(--mut)}.path b{color:var(--fg)}
 footer{margin-top:28px;color:var(--mut);font-size:.82rem}
 code{background:#0b0d13;padding:1px 6px;border-radius:5px}
 </style>
@@ -45,10 +46,21 @@ code{background:#0b0d13;padding:1px 6px;border-radius:5px}
   <h1><span>Stadia</span> Tools</h1>
   <div class="lang"><button id="l-it" class="on" onclick="setLang('it')">IT</button> <button id="l-en" onclick="setLang('en')">EN</button></div>
 </header>
-<p class="sub" data-i="sub"></p>
+<section class="card intro">
+  <h2 data-i="ih"></h2>
+  <p data-i="ip1"></p>
+  <p data-i="ip2"></p>
+  <div class="path" data-i-html="ipath"></div>
+</section>
 
 <section class="card">
-  <h2><span class="step">1</span><span data-i="h1"></span></h2>
+  <h2><span class="step">1</span><span data-i="h4"></span></h2>
+  <p data-i="p4"></p>
+  <div class="row"><a class="btn sec" href="https://luigimannoni.github.io/stadia-controller-flasher/" target="_blank" rel="noopener" data-i="open4"></a></div>
+  <div class="note" data-i="w4"></div>
+</section>
+<section class="card">
+  <h2><span class="step">2</span><span data-i="h1"></span></h2>
   <p data-i="p1"></p>
   <div class="tiles">
     <label class="tile"><input type="radio" name="board" value="quad" checked> <b data-i="b_quad"></b><small data-i="s_quad"></small></label>
@@ -68,23 +80,17 @@ code{background:#0b0d13;padding:1px 6px;border-radius:5px}
 </section>
 
 <section class="card">
-  <h2><span class="step">2</span><span data-i="h2"></span></h2>
+  <h2><span class="step">3</span><span data-i="h2"></span></h2>
   <ol data-i-html="l2"></ol>
 </section>
 
 <section class="card">
-  <h2><span class="step">3</span><span data-i="h3"></span></h2>
+  <h2><span class="step">4</span><span data-i="h3"></span></h2>
   <p data-i="p3"></p>
   <div class="row"><a class="btn sec" href="http://stadiacast.local" data-i="open"></a></div>
   <p class="ver" data-i="update"></p>
 </section>
 
-<section class="card">
-  <h2 data-i="h4"></h2>
-  <p data-i="p4"></p>
-  <div class="row"><a class="btn sec" href="https://luigimannoni.github.io/stadia-controller-flasher/" target="_blank" rel="noopener" data-i="open4"></a></div>
-  <div class="note" data-i="w4"></div>
-</section>
 
 <details class="card">
   <summary data-i="adv"></summary>
@@ -107,8 +113,11 @@ code{background:#0b0d13;padding:1px 6px;border-radius:5px}
 
 <script>
 const T={
-it:{sub:"Tutto quello che serve per il tuo dongle e il tuo controller Stadia, in un posto solo.",
-h1:"Installa il dongle",p1:"Collega la scheda al computer con un cavo USB e scegli il tipo di scheda.",
+it:{ih:"Il posto per ridare vita al controller Stadia",
+ip1:"Qui trovi gli strumenti che consigliamo per continuare a usare il controller Stadia dopo la chiusura del servizio: il flasher del firmware del controller e il nostro firmware per il dongle.",
+ip2:"Con il firmware Bluetooth hai solo i tasti. Con il firmware Wi-Fi e un dongle ESP32 compatibile il controller diventa un gamepad USB universale e recuperi vibrazione, cuffie e stato della batteria.",
+ipath:"<div><b>1.</b> Controller bloccato sul Bluetooth? Nessun problema: con il tool qui sotto lo riporti al firmware Wi-Fi, segui le istruzioni e poi torni qui.</div><div><b>2.</b> Installi il firmware sul dongle ESP32.</div><div><b>3.</b> Colleghi il controller e personalizzi tutto dalla pagina del dongle.</div>",
+h1:"Installa il firmware sul dongle",p1:"Collega la scheda al computer con un cavo USB e scegli il tipo di scheda.",
 b_quad:"SuperMini e simili",s_quad:"ESP32-S3 SuperMini, Waveshare S3-Zero, Lolin S3 Mini, S3-GEEK, QT Py (2 MB PSRAM)",
 b_oct:"XIAO e simili",s_oct:"Seeed XIAO ESP32-S3, Waveshare S3-Nano, DevKitC-1 N8R8 (8 MB PSRAM)",
 b_nop:"Senza PSRAM",s_nop:"LilyGO T-Dongle-S3, M5Stack AtomS3U, StampS3",
@@ -119,13 +128,16 @@ boot:"Se la scheda non viene vista: tieni premuto BOOT mentre colleghi il cavo U
 h2:"Collega il controller",l2:"<li>Scollega e ricollega il dongle.</li><li>Metti il controller Stadia (firmware Wi-Fi) in modalità accoppiamento, con il LED che lampeggia arancione.</li><li>Il dongle lo accoppia da solo in pochi secondi.</li>",
 h3:"Personalizza",p3:"Le combinazioni di tasti, la modalità USB, i LED e il Wi-Fi di casa si cambiano dalla pagina del dongle. Qui non serve ricordare nessuna combo.",
 open:"Apri la pagina del dongle",update:"Aggiornare: nella pagina del dongle premi “Check for updates”. Se passi al progetto originale, per tornare a questo dovrai reinstallare da qui.",
-h4:"Controller Stadia: firmware Bluetooth o Wi-Fi",p4:"Per riportare il controller al firmware Wi-Fi (o passare al Bluetooth) esiste un tool di terzi.",
+h4:"Controller Stadia: torna al firmware Wi-Fi",p4:"Il dongle funziona solo con il firmware Wi-Fi. Se il tuo controller è stato passato al Bluetooth, questo tool di terzi lo riporta indietro. Segui le istruzioni sul sito, poi torna qui.",
 open4:"Apri il tool (luigimannoni)",w4:"Non è nostro e non lo ospitiamo: lo apri sul sito dell’autore. L’autore stesso avverte che può rendere il controller inutilizzabile. Usalo a tuo rischio.",
 adv:"Avanzate: schede, file e checksum",var:"File",sha:"SHA-256 (merged, quad):",
 fork:"Fork non ufficiale di stadiacast-esp32 di erikb-lab, a sua volta basato su jkfran/stadiacast. Le nostre modifiche sono GPL-3.0-or-later.",
 tm:"Google e Stadia sono marchi di Google LLC. Progetto non affiliato."},
-en:{sub:"Everything for your dongle and your Stadia controller, in one place.",
-h1:"Install the dongle",p1:"Connect the board to your computer with a USB cable and pick the board type.",
+en:{ih:"The place to bring your Stadia controller back to life",
+ip1:"Here you find the tools we recommend to keep using the Stadia controller after the service shutdown: the controller firmware flasher and our firmware for the dongle.",
+ip2:"On Bluetooth firmware you only get the buttons. With Wi-Fi firmware and a compatible ESP32 dongle the controller becomes a universal USB gamepad, and you get rumble, headset and battery status back.",
+ipath:"<div><b>1.</b> Controller stuck on Bluetooth? No problem: use the tool below to put it back on Wi-Fi firmware, follow its instructions, then come back here.</div><div><b>2.</b> Install the firmware on the ESP32 dongle.</div><div><b>3.</b> Connect the controller and customise everything from the dongle's page.</div>",
+h1:"Install the firmware on the dongle",p1:"Connect the board to your computer with a USB cable and pick the board type.",
 b_quad:"SuperMini and similar",s_quad:"ESP32-S3 SuperMini, Waveshare S3-Zero, Lolin S3 Mini, S3-GEEK, QT Py (2 MB PSRAM)",
 b_oct:"XIAO and similar",s_oct:"Seeed XIAO ESP32-S3, Waveshare S3-Nano, DevKitC-1 N8R8 (8 MB PSRAM)",
 b_nop:"No PSRAM",s_nop:"LilyGO T-Dongle-S3, M5Stack AtomS3U, StampS3",
@@ -136,7 +148,7 @@ boot:"If the board is not detected: hold BOOT while plugging in the USB cable, t
 h2:"Connect the controller",l2:"<li>Unplug and replug the dongle.</li><li>Put the Stadia controller (Wi-Fi firmware) in pairing mode, with the LED blinking orange.</li><li>The dongle pairs it by itself within seconds.</li>",
 h3:"Customise",p3:"Button combos, USB mode, LEDs and home Wi-Fi are changed from the dongle's own page. No need to remember any combo here.",
 open:"Open the dongle page",update:"Updating: in the dongle page press “Check for updates”. If you switch to the original project, you will have to reinstall from here to come back.",
-h4:"Stadia controller: Bluetooth or Wi-Fi firmware",p4:"A third-party tool exists to put the controller back on Wi-Fi firmware (or switch to Bluetooth).",
+h4:"Stadia controller: back to Wi-Fi firmware",p4:"The dongle only works with the Wi-Fi firmware. If your controller was switched to Bluetooth, this third-party tool puts it back. Follow the instructions on the site, then come back here.",
 open4:"Open the tool (luigimannoni)",w4:"It is not ours and we do not host it: it opens on the author's site. The author warns it can brick the controller. Use at your own risk.",
 adv:"Advanced: boards, files and checksums",var:"File",sha:"SHA-256 (merged, quad):",
 fork:"Unofficial fork of erikb-lab's stadiacast-esp32, itself based on jkfran/stadiacast. Our changes are GPL-3.0-or-later.",
