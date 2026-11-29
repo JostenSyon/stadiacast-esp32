@@ -117,6 +117,13 @@ First stable release of this fork.
   (quad PSRAM / octal PSRAM / no PSRAM).
 - New simple "Stadia Tools" flasher page on GitHub Pages.
 
+## Experimental channel
+
+Experimental builds (branch `ultra-optimized`: zero-copy DTLS rx, deadzone `sqrtf`
+early-out) are published as a rolling pre-release tagged `experimental`. In the Web UI
+choose *Update source -> This fork - experimental build*; choose *This fork - latest
+release* to go back to stable. Both directions work over the air.
+
 ## Building
 
 Same as upstream: ESP-IDF v5.5.4. The new `espressif/mdns` component is fetched on the
