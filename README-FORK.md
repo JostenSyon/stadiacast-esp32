@@ -117,22 +117,16 @@ First stable release of this fork.
   (quad PSRAM / octal PSRAM / no PSRAM).
 - New simple "Stadia Tools" flasher page on GitHub Pages.
 
-## Experimental channel
+## Release 1.8.9-hotkeys.5
 
-Experimental builds (branch `ultra-optimized`: zero-copy DTLS rx, deadzone `sqrtf`
-early-out) are published as a rolling pre-release tagged `experimental`. In the Web UI
-choose *Update source -> This fork - experimental build*; choose *This fork - latest
-release* to go back to stable. Both directions work over the air.
-
-## Ultra-optimized branch
-
-Same as the release candidate plus two hot-path changes (no behavior change intended):
-- DTLS receive path: `dtls_bio_recv` reads straight from the UDP receive buffer instead
-  of a per-link copy (one `memcpy` less per packet, and 2 KB less RAM per link).
 - Radial deadzone: integer squared-magnitude early-out, so `sqrtf` only runs when the
-  stick is outside the deadzone.
-
-Gains are microseconds, far below Wi-Fi jitter; kept as a separate branch on purpose.
+  stick is outside the deadzone. Same result as before, fewer cycles.
+- Web UI -> System -> *Advanced (experimental)*: **Zero-copy DTLS receive**. Decrypts
+  straight from the UDP receive buffer instead of copying each packet first. Gain is
+  microseconds per packet, far below Wi-Fi jitter; off by default, applies after reboot.
+- OTA source selector gets *This fork - experimental build* (rolling pre-release tagged
+  `experimental`, published only when an experimental build is dispatched). Choose
+  *This fork - latest release* to go back to stable; both directions work over the air.
 
 ## Building
 
