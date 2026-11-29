@@ -86,8 +86,9 @@ code{background:#0b0d13;padding:1px 6px;border-radius:5px}
 
 <section class="card">
   <h2><span class="step">4</span><span data-i="h3"></span></h2>
-  <p data-i="p3"></p>
-  <div class="row"><a class="btn sec" href="http://stadiacast.local" data-i="open"></a></div>
+  <p data-i-html="p3"></p>
+  <p data-i-html="p3b"></p>
+  <div class="row"><a class="btn sec" href="http://192.168.4.1" data-i="open"></a></div>
   <p class="ver" data-i="update"></p>
 </section>
 
@@ -126,8 +127,8 @@ unsup:"Serve Chrome, Edge o Brave su computer. In alternativa scarica il file e 
 https:"Apri questa pagina da https://.",
 boot:"Se la scheda non viene vista: tieni premuto BOOT mentre colleghi il cavo USB, poi rilascia.",
 h2:"Collega il controller",l2:"<li>Scollega e ricollega il dongle.</li><li>Metti il controller Stadia (firmware Wi-Fi) in modalità accoppiamento, con il LED che lampeggia arancione.</li><li>Il dongle lo accoppia da solo in pochi secondi.</li>",
-h3:"Personalizza",p3:"Le combinazioni di tasti, la modalità USB, i LED e il Wi-Fi di casa si cambiano dalla pagina del dongle. Qui non serve ricordare nessuna combo.",
-open:"Apri la pagina del dongle",update:"Aggiornare: nella pagina del dongle premi “Check for updates”. Se passi al progetto originale, per tornare a questo dovrai reinstallare da qui.",
+h3:"Personalizza e aggiorna",p3:"Subito dopo l’installazione il dongle crea una sua rete Wi-Fi: collegati a <code>STADIA_ESP32</code> con password <code>stadiacast</code>, poi apri la pagina del dongle. Da lì cambi combinazioni di tasti, modalità USB e LED.",p3b:"Vuoi un accesso più comodo? Nella pagina del dongle inserisci nome e password del Wi-Fi di casa: il dongle si collega alla tua rete, lo raggiungi da <code>stadiacast.local</code> e puoi aggiornarlo via OTA. Il controller resta collegato al dongle.",
+open:"Apri la pagina del dongle (192.168.4.1)",update:"Per cercare aggiornamenti serve internet: collega il dongle al Wi-Fi di casa e usa “Check for updates” nella sua pagina. Se passi al progetto originale, per tornare a questo dovrai reinstallare da qui.",
 h4:"Controller Stadia: torna al firmware Wi-Fi",p4:"Il dongle funziona solo con il firmware Wi-Fi. Se il tuo controller è stato passato al Bluetooth, questo tool di terzi lo riporta indietro. Segui le istruzioni sul sito, poi torna qui.",
 open4:"Apri il tool (luigimannoni)",w4:"Non è nostro e non lo ospitiamo: lo apri sul sito dell’autore. L’autore stesso avverte che può rendere il controller inutilizzabile. Usalo a tuo rischio.",
 adv:"Avanzate: schede, file e checksum",var:"File",sha:"SHA-256 (merged, quad):",
@@ -146,8 +147,8 @@ unsup:"Needs Chrome, Edge or Brave on desktop. Otherwise download the file and u
 https:"Open this page over https://.",
 boot:"If the board is not detected: hold BOOT while plugging in the USB cable, then release.",
 h2:"Connect the controller",l2:"<li>Unplug and replug the dongle.</li><li>Put the Stadia controller (Wi-Fi firmware) in pairing mode, with the LED blinking orange.</li><li>The dongle pairs it by itself within seconds.</li>",
-h3:"Customise",p3:"Button combos, USB mode, LEDs and home Wi-Fi are changed from the dongle's own page. No need to remember any combo here.",
-open:"Open the dongle page",update:"Updating: in the dongle page press “Check for updates”. If you switch to the original project, you will have to reinstall from here to come back.",
+h3:"Customise and update",p3:"Right after the install the dongle creates its own Wi-Fi network: connect to <code>STADIA_ESP32</code> with password <code>stadiacast</code>, then open the dongle page. From there you change button combos, USB mode and LEDs.",p3b:"Want easier access? In the dongle page enter your home Wi-Fi name and password: the dongle joins your network, you reach it at <code>stadiacast.local</code> and can update it over the air. The controller stays connected to the dongle.",
+open:"Open the dongle page (192.168.4.1)",update:"Checking for updates needs internet: connect the dongle to your home Wi-Fi and use “Check for updates” in its page. If you switch to the original project, you will have to reinstall from here to come back.",
 h4:"Stadia controller: back to Wi-Fi firmware",p4:"The dongle only works with the Wi-Fi firmware. If your controller was switched to Bluetooth, this third-party tool puts it back. Follow the instructions on the site, then come back here.",
 open4:"Open the tool (luigimannoni)",w4:"It is not ours and we do not host it: it opens on the author's site. The author warns it can brick the controller. Use at your own risk.",
 adv:"Advanced: boards, files and checksums",var:"File",sha:"SHA-256 (merged, quad):",
