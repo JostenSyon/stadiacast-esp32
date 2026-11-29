@@ -578,14 +578,16 @@ static int16_t clamp_i16(int32_t v) {
 /* Smooth rescaled radial deadzone (zero jump past edge; bypass when dz == 0) */
 static void apply_radial_deadzone(int32_t *x, int32_t *y, uint16_t dz) {
     if (dz == 0) return;
-    float fx = (float)(*x);
-    float fy = (float)(*y);
-    float mag = sqrtf(fx * fx + fy * fy);
-    if (mag <= (float)dz) {
+    /* Inside the deadzone (the common case: stick at rest) no sqrt is needed. */
+    int64_t mag2 = (int64_t)(*x) * (*x) + (int64_t)(*y) * (*y);
+    if (mag2 <= (int64_t)dz * dz) {
         *x = 0;
         *y = 0;
         return;
     }
+    float fx = (float)(*x);
+    float fy = (float)(*y);
+    float mag = sqrtf(fx * fx + fy * fy);
     float max_r = 32767.0f;
     float norm = (mag - (float)dz) / (max_r - (float)dz);
     if (norm > 1.0f) norm = 1.0f;

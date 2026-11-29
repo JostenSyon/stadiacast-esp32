@@ -114,7 +114,7 @@ typedef struct {
     char        ctrl_pwd[64];
     mbedtls_ssl_context ssl;
     dtls_timer_t timer;
-    uint8_t     rx_buf[RX_BUF_MAX];
+    const uint8_t *rx_ptr;   /* points into g_udp_buf; valid only during pump_dtls() */
     size_t      rx_len;
     bool        dtls_seen;
     bool        handshake_done;
@@ -515,7 +515,7 @@ static int dtls_bio_recv(void *ctx, unsigned char *buf, size_t len) {
     dtls_link_t *L = (dtls_link_t *)ctx;
     if (L->rx_len == 0) return MBEDTLS_ERR_SSL_WANT_READ;
     size_t n = L->rx_len < len ? L->rx_len : len;
-    memcpy(buf, L->rx_buf, n);
+    memcpy(buf, L->rx_ptr, n);
     L->rx_len = 0;
     return (int)n;
 }
@@ -1484,9 +1484,10 @@ static void service_socket(dtls_link_t *L) {
                 link_reset(L);
                 L->dtls_seen = true;
             }
-            memcpy(L->rx_buf, g_udp_buf, (size_t)n);
+            L->rx_ptr = g_udp_buf;
             L->rx_len = (size_t)n;
             pump_dtls(L);
+            L->rx_len = 0;   /* g_udp_buf is reused by the next recvfrom() */
         } else if (b0 >= 128 && b0 <= 191 && !L->is_game && L->slot == 0 &&
                    usb_gamepad_get_max_players() == 1 && L->srtp.keys_ready) {
             uint8_t pt = g_udp_buf[1] & 0x7Fu;

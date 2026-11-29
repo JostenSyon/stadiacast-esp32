@@ -124,6 +124,16 @@ early-out) are published as a rolling pre-release tagged `experimental`. In the 
 choose *Update source -> This fork - experimental build*; choose *This fork - latest
 release* to go back to stable. Both directions work over the air.
 
+## Ultra-optimized branch
+
+Same as the release candidate plus two hot-path changes (no behavior change intended):
+- DTLS receive path: `dtls_bio_recv` reads straight from the UDP receive buffer instead
+  of a per-link copy (one `memcpy` less per packet, and 2 KB less RAM per link).
+- Radial deadzone: integer squared-magnitude early-out, so `sqrtf` only runs when the
+  stick is outside the deadzone.
+
+Gains are microseconds, far below Wi-Fi jitter; kept as a separate branch on purpose.
+
 ## Building
 
 Same as upstream: ESP-IDF v5.5.4. The new `espressif/mdns` component is fetched on the
