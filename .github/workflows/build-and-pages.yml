@@ -234,7 +234,7 @@ jobs:
 
   release-experimental:
     needs: build
-    if: github.ref == 'refs/heads/ultra-optimized'
+    if: github.ref == 'refs/heads/experimental'
     runs-on: ubuntu-latest
     steps:
       - name: Download built firmware
@@ -255,5 +255,5 @@ jobs:
           gh release delete experimental -R "$REPO" --cleanup-tag -y || true
           gh release create experimental -R "$REPO" --target "$GITHUB_SHA" --prerelease \
             --title "$VER" \
-            --notes "Experimental build $VER (branch ultra-optimized). Not a stable release." \
+            --notes "Experimental build $VER (branch experimental). Not a stable release." \
             *.bin SHA256SUMS.txt
