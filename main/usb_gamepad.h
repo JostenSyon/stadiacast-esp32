@@ -49,8 +49,7 @@ bool               usb_gamepad_save_max_players(uint8_t count);
 void               usb_gamepad_set_deadzone(uint16_t dz);
 uint16_t           usb_gamepad_get_deadzone(void);
 /* Stick center calibration: sample the sticks at rest, store the offset, subtract it before the deadzone. */
-void               usb_gamepad_center_cal_start(void);
-int                usb_gamepad_center_cal_finish(int *rejected_mask); /* returns bitmask of calibrated slots */
+int                usb_gamepad_center_calibrate(int slot_mask, int *rejected_mask); /* blocks ~1 s; returns calibrated slots */
 void               usb_gamepad_center_reset(void);
 void               usb_gamepad_get_center(int slot, int16_t out[4]);  /* lx, ly, rx, ry */
 void               usb_gamepad_set_battery(int pct);

@@ -160,8 +160,8 @@ static usb_gamepad_mode_t s_mode = USB_GAMEPAD_MODE_STADIA_HID;
 static uint8_t  s_max_players = 1;
 #define NVS_KEY_CENTER      "ctr"
 static int16_t s_center[USB_MAX_PLAYERS][4];   /* rest offset of lx, ly, rx, ry per slot */
-static bool    s_cal_active;
-static struct { int64_t sum[4]; int32_t mn[4], mx[4]; uint32_t n; } s_cal[USB_MAX_PLAYERS];
+static int32_t s_raw[USB_MAX_PLAYERS][4];      /* last raw stick values per slot (before center/deadzone) */
+static bool    s_raw_valid[USB_MAX_PLAYERS];
 static uint16_t s_stick_deadzone = 0; /* 0..8192 (0=raw, 1310=4%, 2621=8%) */
 static portMUX_TYPE s_hid_mux = portMUX_INITIALIZER_UNLOCKED;
 
@@ -643,19 +643,8 @@ void usb_gamepad_send_slot(int slot,
                            int32_t rx, int32_t ry,
                            uint32_t lt, uint32_t rt) {
     if (slot < 0 || slot >= USB_MAX_PLAYERS) return;
-    if (s_cal_active) {
-        const int32_t v[4] = { lx, ly, rx, ry };
-        portENTER_CRITICAL(&s_hid_mux);
-        if (s_cal_active) {
-            for (int i = 0; i < 4; i++) {
-                s_cal[slot].sum[i] += v[i];
-                if (s_cal[slot].n == 0 || v[i] < s_cal[slot].mn[i]) s_cal[slot].mn[i] = v[i];
-                if (s_cal[slot].n == 0 || v[i] > s_cal[slot].mx[i]) s_cal[slot].mx[i] = v[i];
-            }
-            s_cal[slot].n++;
-        }
-        portEXIT_CRITICAL(&s_hid_mux);
-    }
+    s_raw[slot][0] = lx; s_raw[slot][1] = ly; s_raw[slot][2] = rx; s_raw[slot][3] = ry;
+    s_raw_valid[slot] = true;
     const int16_t *ctr = s_center[slot];
     if (ctr[0] | ctr[1] | ctr[2] | ctr[3]) {
         lx = clamp_i16(lx - ctr[0]);
@@ -1043,35 +1032,52 @@ static void center_store(void) {
     }
 }
 
-void usb_gamepad_center_cal_start(void) {
-    portENTER_CRITICAL(&s_hid_mux);
-    memset(s_cal, 0, sizeof(s_cal));
-    s_cal_active = true;
-    portEXIT_CRITICAL(&s_hid_mux);
-}
-
-/* A slot is accepted only if it got enough samples, the sticks stayed still and near center. */
-int usb_gamepad_center_cal_finish(int *rejected_mask) {
+/* The controller only sends changes, so a still stick produces no packets: sample the last known raw
+ * values every 40 ms for ~1 s instead. A slot is accepted only if it was ready, the sticks stayed still
+ * and near center. slot_mask = slots that currently have a connected controller. */
+int usb_gamepad_center_calibrate(int slot_mask, int *rejected_mask) {
+    enum { N = 25 };
+    int64_t sum[USB_MAX_PLAYERS][4] = {0};
+    int32_t mn[USB_MAX_PLAYERS][4], mx[USB_MAX_PLAYERS][4];
+    uint32_t n[USB_MAX_PLAYERS] = {0};
+    for (int k = 0; k < N; k++) {
+        vTaskDelay(pdMS_TO_TICKS(40));
+        for (int sl = 0; sl < USB_MAX_PLAYERS; sl++) {
+            if (!(slot_mask & (1 << sl))) continue;
+            int32_t v[4];
+            bool valid;
+            portENTER_CRITICAL(&s_hid_mux);
+            valid = s_raw_valid[sl];
+            memcpy(v, s_raw[sl], sizeof(v));
+            portEXIT_CRITICAL(&s_hid_mux);
+            if (!valid) continue;
+            for (int i = 0; i < 4; i++) {
+                sum[sl][i] += v[i];
+                if (n[sl] == 0 || v[i] < mn[sl][i]) mn[sl][i] = v[i];
+                if (n[sl] == 0 || v[i] > mx[sl][i]) mx[sl][i] = v[i];
+            }
+            n[sl]++;
+        }
+    }
     int ok = 0, rej = 0;
-    portENTER_CRITICAL(&s_hid_mux);
-    s_cal_active = false;
     for (int sl = 0; sl < USB_MAX_PLAYERS; sl++) {
-        if (s_cal[sl].n == 0) continue;
-        bool good = s_cal[sl].n >= 20;
+        if (n[sl] == 0) continue;
+        bool good = n[sl] >= 20;
         int16_t m[4] = {0};
         for (int i = 0; i < 4 && good; i++) {
-            int32_t mean = (int32_t)(s_cal[sl].sum[i] / (int64_t)s_cal[sl].n);
-            if (s_cal[sl].mx[i] - s_cal[sl].mn[i] > 4000 || mean > 12000 || mean < -12000) good = false;
+            int32_t mean = (int32_t)(sum[sl][i] / (int64_t)n[sl]);
+            if (mx[sl][i] - mn[sl][i] > 4000 || mean > 12000 || mean < -12000) good = false;
             m[i] = (int16_t)mean;
         }
         if (good) {
+            portENTER_CRITICAL(&s_hid_mux);
             memcpy(s_center[sl], m, sizeof(m));
+            portEXIT_CRITICAL(&s_hid_mux);
             ok |= 1 << sl;
         } else {
             rej |= 1 << sl;
         }
     }
-    portEXIT_CRITICAL(&s_hid_mux);
     if (ok) center_store();
     if (rejected_mask) *rejected_mask = rej;
     return ok;

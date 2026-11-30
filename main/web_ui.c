@@ -175,7 +175,7 @@ static const char k_index_html[] =
 "<option value=256>1.0x</option><option value=384>1.5x</option><option value=512>2.0x</option><option value=640>2.5x</option></select></div>"
 "<div class=row><label>Stick Deadzone</label><select id=selDz onchange='postSet({stick_dz:+this.value})'>"
 "<option value=0>0% (Raw)</option><option value=1310>4%</option><option value=2621>8%</option></select></div>"
-"<div class=row><label>Stick Center <span class='pill exp'>EXP</span></label><button class=sec onclick='calCenter()'>Calibrate</button> <button class=sec onclick='postSet({center_reset:true},\"ctrMsg\")'>Reset</button> <span id=ctrInfo style='color:var(--mut);font-size:.82rem'></span></div>"
+"<div class=row><label>Stick Center <span class='pill exp'>EXP</span></label><button class=sec onclick='calCenter()'>Calibrate</button> <button class=sec onclick='resetCenter()'>Reset</button> <span id=ctrInfo style='color:var(--mut);font-size:.82rem'></span></div>"
 "<small>Leave both sticks untouched, then press Calibrate (takes about 1 second). The resting position is saved and subtracted before the deadzone.</small><div id=ctrMsg class=msg></div>"
 "<div class=row><label>Wi-Fi TX Power</label><select id=selTx onchange='postSet({wifi_tx_qdbm:+this.value})'>"
 "<option value=32>+8 dBm (Coolest)</option><option value=44>+11 dBm</option><option value=52>+13 dBm (Default)</option><option value=64>+16 dBm</option><option value=80>+20 dBm (Max Range)</option></select></div>"
@@ -299,7 +299,7 @@ static const char k_index_html[] =
 "document.getElementById('selBle').value=d.ble_auto?'1':'0';"
 "document.getElementById('staSsid').value=d.sta_ssid||'';document.getElementById('otaUrl').value=d.ota_url||'';OTA_FILE=d.ota_file||OTA_FILE;OTA_UP='https://github.com/erikb-lab/stadiacast-esp32/releases/latest/download/'+OTA_FILE;OTA_EXP='https://github.com/JostenSyon/stadiacast-esp32/releases/download/experimental/'+OTA_FILE;otaSrcInit(d.ota_url||'');"
 "document.getElementById('upEnable').checked=!!d.uplink_configured;"
-"document.getElementById('chkLog').checked=!!d.log_enabled;document.getElementById('chkZc').checked=!!d.zero_copy_saved;var ct=d.center||[0,0,0,0];document.getElementById('ctrInfo').textContent=(ct[0]||ct[1]||ct[2]||ct[3])?('L '+ct[0]+','+ct[1]+'  R '+ct[2]+','+ct[3]):'not set';}"
+"document.getElementById('chkLog').checked=!!d.log_enabled;document.getElementById('chkZc').checked=!!d.zero_copy_saved;setCtr(d.center);}"
 "}catch(e){}}"
 "async function postSet(obj,mid='setMsg'){try{const r=await fetch('/api/settings',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(obj)});"
 "const d=await r.json();msg(mid,d.msg||(d.ok?'Saved':'Failed'),!d.ok);poll();}catch(e){msg(mid,'Request failed',true);}}"
@@ -309,7 +309,10 @@ static const char k_index_html[] =
 "function applyLedPreset(v){if(v==='custom'){document.getElementById('ledCust').style.display='flex';return;}"
 "document.getElementById('ledCust').style.display='none';const [t,g]=v.split(':').map(Number);"
 "document.getElementById('selLedType').value=t;document.getElementById('inLedPin').value=g;postSet({led_type:t,led_gpio:g});}"
-"function calCenter(){postSet({calibrate_center:true},'ctrMsg');setTimeout(poll,1800);}"
+"function setCtr(c){var ct=c||[0,0,0,0];document.getElementById('ctrInfo').textContent=(ct[0]||ct[1]||ct[2]||ct[3])?('L '+ct[0]+','+ct[1]+'  R '+ct[2]+','+ct[3]):'not set';}"
+"async function ctrRefresh(){try{setCtr((await (await fetch('/api/status')).json()).center);}catch(e){}}"
+"async function calCenter(){await postSet({calibrate_center:true},'ctrMsg');ctrRefresh();}"
+"async function resetCenter(){await postSet({center_reset:true},'ctrMsg');ctrRefresh();}"
 "function saveCustomLed(){postSet({led_type:+document.getElementById('selLedType').value,led_gpio:parseInt(document.getElementById('inLedPin').value,10)});}"
 "async function ghTag(repo){const r=await fetch('https://api.github.com/repos/'+repo+'/releases/latest');"
 "if(r.status===404)return null;if(!r.ok)throw new Error('gh');const j=await r.json();return j.tag_name||null;}"
@@ -595,10 +598,12 @@ static esp_err_t post_api_settings(httpd_req_t *req) {
         msg = cJSON_IsTrue(it) ? "USB log enabled" : "USB log disabled";
     }
     if ((it = cJSON_GetObjectItem(j, "calibrate_center")) && cJSON_IsTrue(it)) {
-        usb_gamepad_center_cal_start();
-        vTaskDelay(pdMS_TO_TICKS(1200));
+        int slots = 0;
+        for (int i = 0; i < USB_MAX_PLAYERS; i++) {
+            if (stadia_transport_is_slot_ready(i)) { slots |= 1 << i; }
+        }
         int rej = 0;
-        int ok = usb_gamepad_center_cal_finish(&rej);
+        int ok = slots ? usb_gamepad_center_calibrate(slots, &rej) : 0;
         msg = ok ? "Stick center saved" : (rej ? "Sticks not at rest - leave them untouched and retry" : "No controller input - connect the controller and retry");
     }
     if ((it = cJSON_GetObjectItem(j, "center_reset")) && cJSON_IsTrue(it)) {
