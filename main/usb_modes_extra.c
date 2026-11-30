@@ -38,21 +38,22 @@ static uint32_t        s_usb_log_io_wr = 0;
 static usb_log_entry_t s_usb_log_hs[USB_LOG_HS_CAP];
 static uint32_t        s_usb_log_hs_wr = 0;
 static portMUX_TYPE    s_usb_log_mux = portMUX_INITIALIZER_UNLOCKED;
-static volatile bool   s_usb_log_enabled = false; /* saved in NVS; off by default */
+static volatile bool   s_usb_log_hs_enabled = false; /* handshake / feature-report ring; saved in NVS, off by default */
+static volatile bool   s_usb_log_io_enabled = false; /* periodic input-report ring (verbose, PS4); saved in NVS, off by default */
 
-void usb_modes_extra_set_log_enabled(bool enabled) {
-    s_usb_log_enabled = enabled;
+void usb_modes_extra_set_log(bool io, bool enabled) {
+    if (io) { s_usb_log_io_enabled = enabled; } else { s_usb_log_hs_enabled = enabled; }
     nvs_handle_t h;
     if (nvs_open("stadiacast", NVS_READWRITE, &h) == ESP_OK) {
-        if (nvs_set_u8(h, "usb_log", enabled ? 1 : 0) == ESP_OK) {
+        if (nvs_set_u8(h, io ? "usb_log_io" : "usb_log_hs", enabled ? 1 : 0) == ESP_OK) {
             (void)nvs_commit(h);
         }
         nvs_close(h);
     }
 }
 
-bool usb_modes_extra_get_log_enabled(void) {
-    return s_usb_log_enabled;
+bool usb_modes_extra_get_log(bool io) {
+    return io ? s_usb_log_io_enabled : s_usb_log_hs_enabled;
 }
 
 void usb_modes_extra_clear_usb_log(void) {
@@ -65,7 +66,8 @@ void usb_modes_extra_clear_usb_log(void) {
 }
 
 static void usb_log_push(char dir, uint8_t rid, const uint8_t *data, uint16_t len) {
-    if (!s_usb_log_enabled) return;
+    bool is_io = (dir == 'D') || (dir == 'T' && rid == 0x01);
+    if (is_io ? !s_usb_log_io_enabled : !s_usb_log_hs_enabled) return;
     usb_log_entry_t e = {0};
     e.ms  = (uint32_t)(esp_timer_get_time() / 1000LL);
     e.dir = dir;
@@ -77,7 +79,6 @@ static void usb_log_push(char dir, uint8_t rid, const uint8_t *data, uint16_t le
      * raw-bitmask trace (dir 'D', rid forced to 0x00 by the caller) -- route both
      * to the small IO ring. Every other (rid, dir) combination is a rare feature
      * report request/response/miss and goes to the handshake ring instead. */
-    bool is_io = (dir == 'D') || (dir == 'T' && rid == 0x01);
     portENTER_CRITICAL(&s_usb_log_mux);
     if (is_io) {
         s_usb_log_io[s_usb_log_io_wr % USB_LOG_IO_CAP] = e;
@@ -940,12 +941,14 @@ static void ps3_set_report(uint8_t report_id, hid_report_type_t report_type,
 void usb_modes_extra_init(usb_gamepad_mode_t mode, usb_rumble_cb_t rumble_cb) {
     {
         nvs_handle_t lh;
-        uint8_t lv = 0;
+        uint8_t hs = 0, io = 0;
         if (nvs_open("stadiacast", NVS_READONLY, &lh) == ESP_OK) {
-            (void)nvs_get_u8(lh, "usb_log", &lv);
+            (void)nvs_get_u8(lh, "usb_log_hs", &hs);
+            (void)nvs_get_u8(lh, "usb_log_io", &io);
             nvs_close(lh);
         }
-        s_usb_log_enabled = lv != 0;
+        s_usb_log_hs_enabled = hs != 0;
+        s_usb_log_io_enabled = io != 0;
     }
     s_rumble_cb = rumble_cb;
     (void)esp_efuse_mac_get_default(s_mac);

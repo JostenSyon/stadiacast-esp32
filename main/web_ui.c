@@ -243,7 +243,8 @@ static const char k_index_html[] =
 "<a href='/api/usb-log' target=_blank style='color:var(--mut);font-size:.82rem;margin-left:auto'>USB Handshake Log (JSON)</a>"
 "</div><small>USB Bootloader enters ESP32-S3 ROM flash mode without touching the B button (hotkey: <span id=hkBl></span>). <span id=mem></span></small>"
 "<div class=row style='margin-top:.5rem'>"
-"<label><input type=checkbox id=chkLog onchange='postSet({log_enabled:this.checked},\"logMsg\")'> Enable USB Handshake Log (saves CPU/RAM when off)</label>"
+"<label><input type=checkbox id=chkLogHs onchange='postSet({log_hs:this.checked},\"logMsg\")'> USB Handshake Log</label>"
+"<label style='margin-left:1rem'><input type=checkbox id=chkLogIo onchange='postSet({log_io:this.checked},\"logMsg\")'> USB I/O Log (verbose, PS4)</label>"
 "<button class=sec onclick='clearLog()' style='margin-left:auto'>Clear Log</button></div>"
 "<div id=logMsg class=msg></div>"
 "<details style='margin-top:.6rem'><summary style='cursor:pointer;color:var(--mut)'>Advanced</summary>"
@@ -299,7 +300,7 @@ static const char k_index_html[] =
 "document.getElementById('selBle').value=d.ble_auto?'1':'0';"
 "document.getElementById('staSsid').value=d.sta_ssid||'';document.getElementById('otaUrl').value=d.ota_url||'';OTA_FILE=d.ota_file||OTA_FILE;OTA_UP='https://github.com/erikb-lab/stadiacast-esp32/releases/latest/download/'+OTA_FILE;OTA_EXP='https://github.com/JostenSyon/stadiacast-esp32/releases/download/experimental/'+OTA_FILE;otaSrcInit(d.ota_url||'');"
 "document.getElementById('upEnable').checked=!!d.uplink_configured;"
-"document.getElementById('chkLog').checked=!!d.log_enabled;document.getElementById('chkZc').checked=!!d.zero_copy_saved;setCtr(d.center);}"
+"document.getElementById('chkLogHs').checked=!!d.log_hs;document.getElementById('chkLogIo').checked=!!d.log_io;document.getElementById('chkZc').checked=!!d.zero_copy_saved;setCtr(d.center);}"
 "}catch(e){}}"
 "async function postSet(obj,mid='setMsg'){try{const r=await fetch('/api/settings',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(obj)});"
 "const d=await r.json();msg(mid,d.msg||(d.ok?'Saved':'Failed'),!d.ok);poll();}catch(e){msg(mid,'Request failed',true);}}"
@@ -503,7 +504,9 @@ static esp_err_t get_api_status(httpd_req_t *req) {
     cJSON_AddStringToObject(root, "ota_url", ota_url);
     cJSON_AddStringToObject(root, "ota_file", OTA_VARIANT_FILE);
     cJSON_AddStringToObject(root, "ota_msg", ota_msg);
-    cJSON_AddBoolToObject(root, "log_enabled", usb_modes_extra_get_log_enabled());
+    cJSON_AddBoolToObject(root, "log_hs", usb_modes_extra_get_log(false));
+    cJSON_AddBoolToObject(root, "log_io", usb_modes_extra_get_log(true));
+    cJSON_AddBoolToObject(root, "log_enabled", usb_modes_extra_get_log(false) || usb_modes_extra_get_log(true));
     {
         int16_t ctr[4];
         usb_gamepad_get_center(0, ctr);
@@ -593,9 +596,13 @@ static esp_err_t post_api_settings(httpd_req_t *req) {
         usb_gamepad_hotkey_rec(cJSON_IsTrue(it));
         msg = cJSON_IsTrue(it) ? "Recording" : "Recording stopped";
     }
-    if ((it = cJSON_GetObjectItem(j, "log_enabled")) && cJSON_IsBool(it)) {
-        usb_modes_extra_set_log_enabled(cJSON_IsTrue(it));
-        msg = cJSON_IsTrue(it) ? "USB log enabled" : "USB log disabled";
+    if ((it = cJSON_GetObjectItem(j, "log_hs")) && cJSON_IsBool(it)) {
+        usb_modes_extra_set_log(false, cJSON_IsTrue(it));
+        msg = cJSON_IsTrue(it) ? "Handshake log enabled" : "Handshake log disabled";
+    }
+    if ((it = cJSON_GetObjectItem(j, "log_io")) && cJSON_IsBool(it)) {
+        usb_modes_extra_set_log(true, cJSON_IsTrue(it));
+        msg = cJSON_IsTrue(it) ? "I/O log enabled" : "I/O log disabled";
     }
     if ((it = cJSON_GetObjectItem(j, "calibrate_center")) && cJSON_IsTrue(it)) {
         int slots = 0;
