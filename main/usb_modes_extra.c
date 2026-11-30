@@ -12,6 +12,7 @@
 #include "esp_log.h"
 #include "esp_mac.h"
 #include "esp_timer.h"
+#include "nvs.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/portmacro.h"
 
@@ -37,10 +38,17 @@ static uint32_t        s_usb_log_io_wr = 0;
 static usb_log_entry_t s_usb_log_hs[USB_LOG_HS_CAP];
 static uint32_t        s_usb_log_hs_wr = 0;
 static portMUX_TYPE    s_usb_log_mux = portMUX_INITIALIZER_UNLOCKED;
-static volatile bool   s_usb_log_enabled = true; /* runtime-only; defaults to on at boot */
+static volatile bool   s_usb_log_enabled = false; /* saved in NVS; off by default */
 
 void usb_modes_extra_set_log_enabled(bool enabled) {
     s_usb_log_enabled = enabled;
+    nvs_handle_t h;
+    if (nvs_open("stadiacast", NVS_READWRITE, &h) == ESP_OK) {
+        if (nvs_set_u8(h, "usb_log", enabled ? 1 : 0) == ESP_OK) {
+            (void)nvs_commit(h);
+        }
+        nvs_close(h);
+    }
 }
 
 bool usb_modes_extra_get_log_enabled(void) {
@@ -930,6 +938,15 @@ static void ps3_set_report(uint8_t report_id, hid_report_type_t report_type,
  * Public Dispatch API
  * ============================================================================ */
 void usb_modes_extra_init(usb_gamepad_mode_t mode, usb_rumble_cb_t rumble_cb) {
+    {
+        nvs_handle_t lh;
+        uint8_t lv = 0;
+        if (nvs_open("stadiacast", NVS_READONLY, &lh) == ESP_OK) {
+            (void)nvs_get_u8(lh, "usb_log", &lv);
+            nvs_close(lh);
+        }
+        s_usb_log_enabled = lv != 0;
+    }
     s_rumble_cb = rumble_cb;
     (void)esp_efuse_mac_get_default(s_mac);
     s_ds4_counter = 0;
