@@ -2,7 +2,7 @@ name: Build Firmware & Deploy Web Flasher
 
 on:
   push:
-    branches: [ main ]
+    branches: [ main, experimental ]
     tags: [ 'v*' ]
   workflow_dispatch:
     inputs:
